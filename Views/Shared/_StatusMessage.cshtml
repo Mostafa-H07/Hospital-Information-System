@@ -1,0 +1,6 @@
+@* Shows the one-time message a POST action set before redirecting,
+   e.g. TempData["Status"] = "Patient registered."; It disappears on the next request. *@
+@if (TempData["Status"] is string status)
+{
+    <p class="status" role="status">@status</p>
+}

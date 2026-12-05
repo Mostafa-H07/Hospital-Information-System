@@ -1,0 +1,37 @@
+@model PatientInput
+@{
+    ViewData["Title"] = "Register patient";
+}
+
+@*
+    TODO (feature/patient-register):
+    Add one .field per property, following the Full name example below:
+      Date of birth (<input asp-for="DateOfBirth" /> renders type="date" by itself),
+      Email, Phone, City, and Photo:
+          <input asp-for="Photo" type="file" accept=".jpg,.jpeg,.png" />
+    Every field gets <span asp-validation-for="..." class="field-error"></span>.
+*@
+
+<div class="page-header">
+    <h1>Register patient</h1>
+    <a class="btn btn-link" asp-action="Index">Back to list</a>
+</div>
+
+<div class="card">
+    @* enctype="multipart/form-data" is REQUIRED, or the photo file is never sent to the server. *@
+    <form asp-action="Create" method="post" enctype="multipart/form-data">
+        <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="FullName"></label>
+                <input asp-for="FullName" />
+                <span asp-validation-for="FullName" class="field-error"></span>
+            </div>
+
+            @* TODO: the other fields go here. *@
+        </div>
+
+        <button type="submit" class="btn btn-primary">Register patient</button>
+    </form>
+</div>

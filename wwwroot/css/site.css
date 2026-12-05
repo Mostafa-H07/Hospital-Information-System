@@ -1,0 +1,360 @@
+/* =============================================================================
+   Hospital Information System - the ONE stylesheet for the whole app.
+   No frameworks. Reuse the classes below instead of adding new ones or
+   inline styles; ask the team before adding a class.
+
+   Layout
+     .container           centered page width
+     .page-header         title on the left, action button on the right
+     .card                white box with border and shadow; wrap page content in it
+   Buttons (use on <a> or <button>)
+     .btn                 base button          .btn-primary  teal, main action
+     .btn-danger          red, delete          .btn-link     looks like a link
+     .btn-block           full width
+   Forms
+     .form-grid           2 columns on desktop, 1 on mobile; holds .field items
+     .field               one label + input (+ .field-error)
+     .field-error         red text under an input (asp-validation-for)
+     .validation-summary  red box for asp-validation-summary
+     .inline-form         a form that sits inline (e.g. Delete button in a table row)
+   Messages
+     .status              green "it worked" message (TempData["Status"])
+   Tables
+     .table-scroll        wrap a .table so it scrolls sideways on small screens
+     .table               data table
+     .thumb               40px round photo
+     .pagination          Previous / Page X of Y / Next row
+   ========================================================================== */
+
+:root {
+    --color-primary: #125f57;
+    --color-primary-dark: #0c4741;
+    --color-primary-light: #e6f2f0;
+    --color-danger: #b42318;
+    --color-danger-dark: #8f1c13;
+    --color-danger-light: #fdecea;
+    --color-success-light: #e7f5ec;
+    --color-success: #1d6b3a;
+    --color-text: #1f2a29;
+    --color-muted: #5f6d6b;
+    --color-border: #d8e0df;
+    --color-bg: #f4f7f6;
+    --color-card: #ffffff;
+
+    --radius: 8px;
+    --shadow: 0 1px 3px rgba(16, 40, 37, 0.08);
+    --space: 1rem;
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+/* ---- Base ---------------------------------------------------------------- */
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: var(--font);
+    font-size: 1rem;
+    line-height: 1.5;
+    color: var(--color-text);
+    background: var(--color-bg);
+}
+
+h1 {
+    font-size: 1.5rem;
+    margin: 0 0 var(--space);
+}
+
+a {
+    color: var(--color-primary);
+}
+
+.container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 var(--space);
+}
+
+main.container {
+    padding-top: calc(var(--space) * 1.5);
+    padding-bottom: calc(var(--space) * 2);
+}
+
+/* ---- Header (used only by _Layout) --------------------------------------- */
+
+.site-header {
+    background: var(--color-primary);
+    color: #fff;
+}
+
+.site-header-inner {
+    display: flex;
+    align-items: center;
+    gap: calc(var(--space) * 1.5);
+    min-height: 56px;
+    flex-wrap: wrap;
+}
+
+.site-name {
+    font-weight: 700;
+    font-size: 1.1rem;
+}
+
+.site-nav a {
+    color: #fff;
+    text-decoration: none;
+    opacity: 0.9;
+}
+
+.site-nav a:hover {
+    opacity: 1;
+    text-decoration: underline;
+}
+
+.site-user {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.site-user form {
+    margin: 0;
+}
+
+.site-header .btn-link {
+    color: #fff;
+}
+
+/* ---- Page header and card ------------------------------------------------ */
+
+.page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space);
+    margin-bottom: var(--space);
+}
+
+.page-header h1 {
+    margin: 0;
+}
+
+.card {
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: calc(var(--space) * 1.5);
+}
+
+/* ---- Buttons ------------------------------------------------------------- */
+
+.btn {
+    display: inline-block;
+    padding: 0.5rem 1rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    font: inherit;
+    font-weight: 600;
+    line-height: 1.25;
+    text-decoration: none;
+    cursor: pointer;
+    background: var(--color-card);
+    color: var(--color-text);
+    border-color: var(--color-border);
+}
+
+.btn-primary {
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: #fff;
+}
+
+.btn-primary:hover {
+    background: var(--color-primary-dark);
+}
+
+.btn-danger {
+    background: var(--color-danger);
+    border-color: var(--color-danger);
+    color: #fff;
+}
+
+.btn-danger:hover {
+    background: var(--color-danger-dark);
+}
+
+.btn-link {
+    background: none;
+    border-color: transparent;
+    color: var(--color-primary);
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+    text-decoration: underline;
+}
+
+.btn-block {
+    display: block;
+    width: 100%;
+}
+
+.btn:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+/* ---- Forms --------------------------------------------------------------- */
+
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 calc(var(--space) * 1.5);
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: var(--space);
+}
+
+.field label {
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.field input,
+.field select,
+.field textarea {
+    font: inherit;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: #fff;
+}
+
+/* ASP.NET adds this class to inputs that failed validation. */
+.field .input-validation-error {
+    border-color: var(--color-danger);
+}
+
+.field-error {
+    color: var(--color-danger);
+    font-size: 0.875rem;
+    margin-top: 0.25rem;
+}
+
+/* asp-validation-summary renders a <ul>; hide the box when there are no errors. */
+.validation-summary.validation-summary-valid {
+    display: none;
+}
+
+.validation-summary {
+    background: var(--color-danger-light);
+    color: var(--color-danger);
+    border: 1px solid var(--color-danger);
+    border-radius: var(--radius);
+    padding: 0.5rem var(--space);
+    margin-bottom: var(--space);
+}
+
+.validation-summary ul {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.inline-form {
+    display: inline;
+    margin: 0;
+}
+
+/* ---- Status message ------------------------------------------------------ */
+
+.status {
+    background: var(--color-success-light);
+    color: var(--color-success);
+    border: 1px solid var(--color-success);
+    border-radius: var(--radius);
+    padding: 0.6rem var(--space);
+    margin: 0 0 var(--space);
+}
+
+/* ---- Tables -------------------------------------------------------------- */
+
+.table-scroll {
+    overflow-x: auto;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.table th,
+.table td {
+    padding: 0.6rem 0.75rem;
+    text-align: left;
+    border-bottom: 1px solid var(--color-border);
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.table th {
+    background: var(--color-primary-light);
+    font-weight: 600;
+}
+
+.table tbody tr:hover {
+    background: #fafcfb;
+}
+
+.thumb {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+}
+
+.pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space);
+    margin-top: var(--space);
+}
+
+/* ---- Login page ---------------------------------------------------------- */
+
+.login-wrapper {
+    display: flex;
+    justify-content: center;
+    padding-top: 8vh;
+}
+
+.login-card {
+    width: 100%;
+    max-width: 380px;
+}
+
+/* ---- Mobile -------------------------------------------------------------- */
+
+@media (max-width: 700px) {
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .page-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .card {
+        padding: var(--space);
+    }
+}

@@ -1,0 +1,33 @@
+@model PatientListViewModel
+@{
+    ViewData["Title"] = "Patients";
+}
+
+@*
+    TODO (feature/patient-list):
+    - The status message (TempData["Status"]) is already shown by the layout; don't add it again.
+    - .page-header: <h1>Patients</h1> on the left, "+ Register patient" (a.btn.btn-primary, asp-action="Create") on the right.
+    - Inside a .card, a <div class="table-scroll"> wrapping a <table class="table"> with columns:
+        Photo | ID | Name | Date of birth | Email | Phone | (actions)
+      * Photo: <img class="thumb" src="@(p.PhotoPath ?? "/images/no-photo.svg")" alt="Photo of @p.FullName" />
+      * Date of birth: @p.DateOfBirth.ToString("yyyy-MM-dd")
+      * Actions: <a class="btn btn-link" asp-action="Edit" asp-route-id="@p.Id">Edit</a>
+        and a delete form per row (POST, the form tag helper adds the antiforgery token):
+          <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="inline-form">
+              <input type="hidden" name="page" value="@Model.Page" />
+              <button type="submit" class="btn btn-danger"
+                      onclick="return confirm('Delete this patient? This cannot be undone.')">Delete</button>
+          </form>
+    - If Model.TotalCount == 0 show "No patients yet." instead of the table.
+    - .pagination below the table: Previous link (asp-route-page="@(Model.Page - 1)", only when Page > 1),
+      "Page X of Y", Next link (only when Page < TotalPages).
+*@
+
+<div class="page-header">
+    <h1>Patients</h1>
+    <a class="btn btn-primary" asp-action="Create">+ Register patient</a>
+</div>
+
+<div class="card">
+    <p>The patient list is not implemented yet (feature/patient-list).</p>
+</div>

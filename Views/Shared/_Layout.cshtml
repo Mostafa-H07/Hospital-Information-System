@@ -1,0 +1,35 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Hospital Information System</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="site-header">
+        <div class="container site-header-inner">
+            <span class="site-name">Hospital Information System</span>
+
+            @if (User.Identity?.IsAuthenticated == true)
+            {
+                <nav class="site-nav">
+                    <a asp-controller="Patients" asp-action="Index">Patients</a>
+                </nav>
+                <div class="site-user">
+                    <span>@User.Identity.Name</span>
+                    @* Logout is a POST form (with the antiforgery token), not a link. *@
+                    <form asp-controller="Account" asp-action="Logout" method="post">
+                        <button type="submit" class="btn btn-link">Log out</button>
+                    </form>
+                </div>
+            }
+        </div>
+    </header>
+
+    <main class="container">
+        <partial name="_StatusMessage" />
+        @RenderBody()
+    </main>
+</body>
+</html>
