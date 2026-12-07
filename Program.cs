@@ -46,6 +46,8 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+// MapStaticAssets only knows files that existed at build time; this serves files from disk, including uploaded photos.
+app.UseStaticFiles();
 app.UseRouting();
 
 // Order matters: first find out WHO the user is (read the cookie),

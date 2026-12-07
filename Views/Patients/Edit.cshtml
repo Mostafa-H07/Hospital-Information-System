@@ -51,8 +51,8 @@
             <div class="field">
                 <label asp-for="Photo"></label>
                 <img class="thumb" src="@(Model.CurrentPhotoPath ?? "/images/no-photo.svg")" alt="Current photo" />
-                <input asp-for="Photo" type="file" accept=".jpg,.jpeg,.png" />
-                <span>Choose a new file only if you want to replace the photo.</span>
+                <input asp-for="Photo" type="file" accept=".jpg,.jpeg,.png" aria-describedby="photo-hint" />
+                <small id="photo-hint">Choose a new file only if you want to replace the photo.</small>
                 <span asp-validation-for="Photo" class="field-error"></span>
             </div>
         </div>

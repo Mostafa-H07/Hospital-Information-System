@@ -30,18 +30,28 @@ public class PatientsController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(int page = 1, CancellationToken cancellationToken = default)
     {
-        // TODO (feature/patient-list):
-        //  1. totalCount = await _db.Patients.CountAsync(cancellationToken)
-        //  2. totalPages = at least 1: Math.Max(1, (int)Math.Ceiling(totalCount / (double)PatientListViewModel.PageSize))
-        //  3. Clamp page into 1..totalPages (page=0, page=-3, page=999 must all work, never error).
-        //  4. Load the page: _db.Patients.OrderBy(p => p.Id)
-        //        .Skip((page - 1) * PatientListViewModel.PageSize).Take(PatientListViewModel.PageSize)
-        //        .ToListAsync(cancellationToken)
-        //     (OrderBy is required: without it the database may return rows in any order and pages overlap.)
-        //  5. return View(new PatientListViewModel { Patients = ..., Page = page, TotalPages = ..., TotalCount = ... })
-        //  Then build Views/Patients/Index.cshtml (see the TODO there).
-        await Task.CompletedTask; // placeholder so this builds: delete once the real code awaits something
-        return View(new PatientListViewModel());
+        var totalCount = await _db.Patients.CountAsync(cancellationToken);
+
+        // At least 1 page, so an empty table still shows "Page 1 of 1".
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)PatientListViewModel.PageSize));
+
+        // Out-of-range page numbers (0, -3, 999) are clamped instead of causing an error.
+        page = Math.Clamp(page, 1, totalPages);
+
+        // OrderBy is required: without it the database may return rows in any order and pages overlap.
+        var patients = await _db.Patients
+            .OrderBy(p => p.Id)
+            .Skip((page - 1) * PatientListViewModel.PageSize)
+            .Take(PatientListViewModel.PageSize)
+            .ToListAsync(cancellationToken);
+
+        return View(new PatientListViewModel
+        {
+            Patients = patients,
+            Page = page,
+            TotalPages = totalPages,
+            TotalCount = totalCount
+        });
     }
 
     // GET /Patients/Create
