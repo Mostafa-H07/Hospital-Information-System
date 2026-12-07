@@ -32,11 +32,12 @@ builder.Services
 
 var app = builder.Build();
 
-// Create the two login accounts if the users table is empty.
+// Make sure the database, its tables (from database/*.sql) and the login accounts exist.
+// "dotnet run -- --reset-db" recreates everything from the scripts (deletes all data).
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await StaffSeeder.SeedAsync(db, app.Logger);
+    await DatabaseInitializer.InitializeAsync(db, app.Environment, app.Logger, resetDatabase: args.Contains("--reset-db"));
 }
 
 if (!app.Environment.IsDevelopment())

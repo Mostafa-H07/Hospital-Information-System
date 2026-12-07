@@ -15,7 +15,7 @@ service layers, no interfaces with a single implementation. Someone should be ab
 | `database/`    | `schema.sql` (all tables) and `seed.sql` (sample data). The DB source of truth. |
 | `Domain/`      | Classes that map 1:1 to tables (`User`, `Patient`). Only properties.            |
 | `Models/`      | Form models (`PatientInput`) and view models (`PatientListViewModel`).          |
-| `Data/`        | `AppDbContext` and the startup seeder.                                         |
+| `Data/`        | `AppDbContext` and `DatabaseInitializer` (sets up the DB at startup).          |
 | `Controllers/` | One controller per area (`PatientsController`).                               |
 | `Views/<Controller>/` | One view per action, named after the action (`Create.cshtml`).          |
 | `wwwroot/`     | `css/site.css`, images, uploaded photos.                                       |
@@ -70,8 +70,10 @@ This is called Post-Redirect-Get.
 ## 3. Database rules
 
 - **Schema changes go in `database/schema.sql` first**, then you update the entity class in `Domain/`.
-  Post in the group chat so everyone re-runs the script. There are no EF migrations. Never call
-  `EnsureCreated()` or `Migrate()`.
+  Then run `dotnet run -- --reset-db` to apply it. **This deletes all data** in your database and the
+  uploaded photos, and reloads the sample data from `seed.sql`. Post in the group chat so everyone
+  does the same. A plain `dotnet run` never re-runs the scripts once the tables exist.
+  There are no EF migrations. Never call `EnsureCreated()` or `Migrate()`.
 - **Never change the database by hand** (pgAdmin, psql) without also putting the change in the script.
   Otherwise your database no longer matches everyone else's.
 - Use **EF Core** (`_db.Patients...`) for normal create/read/update/delete.

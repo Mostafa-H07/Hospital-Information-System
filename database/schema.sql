@@ -5,14 +5,19 @@
 -- these tables; there are no EF migrations. To change the schema, edit this
 -- file first, then the matching C# entity class, and tell the team.
 --
+-- The app runs this script (then seed.sql) by itself on first start, when the
+-- tables don't exist yet (Data/DatabaseInitializer.cs). After changing it,
+-- run `dotnet run -- --reset-db` to apply it.
+--
 -- Re-runnable: it DROPS every table and recreates it, so all data is lost.
--- Run seed.sql afterwards to get sample data back.
+-- seed.sql must run afterwards to get sample data back. You can also run both
+-- by hand in pgAdmin or psql.
 --
 -- Tables
 --   users        Staff accounts that can log in. Passwords are stored only as
 --                hashes (PasswordHasher<User>). Rows are created by the C#
---                StaffSeeder at app startup, not by seed.sql, because the hash
---                must be produced by the app.
+--                DatabaseInitializer at app startup, not by seed.sql, because
+--                the hash must be produced by the app.
 --   patients     Registered patients (Phase 1).
 --                - date_of_birth instead of age: age goes stale every year,
 --                  a birth date never does. Age is calculated when shown.

@@ -1,13 +1,14 @@
 -- =============================================================================
 -- Hospital Information System - sample data
 -- =============================================================================
--- Run AFTER schema.sql. All data is fictional.
+-- Runs AFTER schema.sql (the app runs both on first start, or with
+-- `dotnet run -- --reset-db`; you can also run them by hand). All data is fictional.
 --   - 50 patients (5 pages at 10 per page). photo_path is NULL for all of
 --     them, so the list shows the no-photo placeholder.
 --   - 3 departments and 6 doctors (Phase 2 tables).
 --   - No appointments yet.
---   - No users: the staff accounts are created by Data/StaffSeeder.cs when
---     the app starts, because the password hashes must come from the app.
+--   - No users: the staff accounts are created by Data/DatabaseInitializer.cs
+--     when the app starts, because the password hashes must come from the app.
 -- =============================================================================
 
 INSERT INTO patients (full_name, date_of_birth, email, phone, city) VALUES

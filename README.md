@@ -15,30 +15,7 @@ Before writing any code, read **[CONVENTIONS.md](CONVENTIONS.md)**.
 
 ## Setup
 
-### 1. Create the database
-
-Create an empty database named `hospital_db`.
-
-- **pgAdmin:** right-click *Databases* → *Create* → *Database…*, name it `hospital_db`, then *Save*.
-- **psql:** `psql -U postgres -c "CREATE DATABASE hospital_db;"`
-
-### 2. Create the tables and sample data
-
-Run `database/schema.sql` first, then `database/seed.sql`.
-
-- **pgAdmin:** select `hospital_db`, open *Tools* → *Query Tool*, open the file (folder icon), and run it (F5).
-  Do this for `schema.sql` first, then for `seed.sql`.
-- **psql** (from the repo folder):
-
-  ```bash
-  psql -U postgres -d hospital_db -f database/schema.sql
-  psql -U postgres -d hospital_db -f database/seed.sql
-  ```
-
-`schema.sql` drops and recreates every table, so you can run it again at any time to start fresh
-(this deletes all data). Afterwards, run `seed.sql` again and restart the app.
-
-### 3. Set your connection string
+### 1. Set your connection string
 
 Copy `appsettings.Development.example.json` to `appsettings.Development.json` and replace
 `YOUR_PASSWORD` with your PostgreSQL password.
@@ -50,17 +27,50 @@ copy appsettings.Development.example.json appsettings.Development.json
 `appsettings.Development.json` is git-ignored, so each of us keeps our own password and we never get merge
 conflicts over it.
 
-### 4. Run
+### 2. Run
 
 ```bash
 dotnet run
 ```
 
-Open the URL it prints (http://localhost:5133). On first start the app creates the two login
-accounts if the `users` table is empty.
+Open the URL it prints (http://localhost:5133) and log in with one of the accounts below.
 
-If the console shows *"Database tables not found…"* or *"Could not connect to the database…"*, go back
-to steps 2 and 3.
+If the console shows *"Could not connect to the database…"*, check the password in
+`appsettings.Development.json` and that PostgreSQL is running.
+
+## How the database is set up
+
+The SQL scripts in `database/` are the single source of truth for the database. On every start,
+`Data/DatabaseInitializer.cs` checks and, only if something is missing:
+
+1. creates the `hospital_db` database,
+2. runs `database/schema.sql`, then `database/seed.sql` (in one transaction) if the tables don't exist,
+3. creates the two login accounts if the `users` table is empty.
+
+When the tables already exist, the scripts are **not** run again, so your data survives restarts.
+
+### Starting fresh
+
+```bash
+dotnet run -- --reset-db
+```
+
+This **deletes all data**: it re-runs `schema.sql` and `seed.sql` and deletes the uploaded photos in
+`wwwroot/uploads/patients/`. Use it after a schema change, or to get the sample data back.
+
+### Running the scripts by hand
+
+You can still run the scripts yourself (stop the app first, and start it again afterwards so the
+login accounts are recreated):
+
+- **pgAdmin:** select `hospital_db`, open *Tools* → *Query Tool*, open the file (folder icon), and run it (F5).
+  Do this for `schema.sql` first, then for `seed.sql`.
+- **psql** (from the repo folder):
+
+  ```bash
+  psql -U postgres -d hospital_db -f database/schema.sql
+  psql -U postgres -d hospital_db -f database/seed.sql
+  ```
 
 ## Login accounts
 
@@ -84,7 +94,7 @@ Hospital-Information-System/
 │   └── PatientsController.cs # patient CRUD + photo helpers
 ├── Data/
 │   ├── AppDbContext.cs       # EF Core mapping + duplicate-email helper
-│   └── StaffSeeder.cs        # creates the login accounts at startup
+│   └── DatabaseInitializer.cs # creates the database, tables and login accounts at startup
 ├── Domain/                   # classes that map to database tables (User, Patient)
 ├── Models/                   # form and view models (LoginInput, PatientInput, ...)
 ├── Views/
