@@ -3,25 +3,7 @@
     ViewData["Title"] = "Patients";
 }
 
-@*
-    TODO (feature/patient-list):
-    - The status message (TempData["Status"]) is already shown by the layout; don't add it again.
-    - .page-header: <h1>Patients</h1> on the left, "+ Register patient" (a.btn.btn-primary, asp-action="Create") on the right.
-    - Inside a .card, a <div class="table-scroll"> wrapping a <table class="table"> with columns:
-        Photo | ID | Name | Date of birth | Email | Phone | (actions)
-      * Photo: <img class="thumb" src="@(p.PhotoPath ?? "/images/no-photo.svg")" alt="Photo of @p.FullName" />
-      * Date of birth: @p.DateOfBirth.ToString("yyyy-MM-dd")
-      * Actions: <a class="btn btn-link" asp-action="Edit" asp-route-id="@p.Id">Edit</a>
-        and a delete form per row (POST, the form tag helper adds the antiforgery token):
-          <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="inline-form">
-              <input type="hidden" name="page" value="@Model.Page" />
-              <button type="submit" class="btn btn-danger"
-                      onclick="return confirm('Delete this patient? This cannot be undone.')">Delete</button>
-          </form>
-    - If Model.TotalCount == 0 show "No patients yet." instead of the table.
-    - .pagination below the table: Previous link (asp-route-page="@(Model.Page - 1)", only when Page > 1),
-      "Page X of Y", Next link (only when Page < TotalPages).
-*@
+@* The status message (TempData["Status"]) is shown by the layout. *@
 
 <div class="page-header">
     <h1>Patients</h1>
@@ -29,5 +11,60 @@
 </div>
 
 <div class="card">
-    <p>The patient list is not implemented yet (feature/patient-list).</p>
+    @if (Model.TotalCount == 0)
+    {
+        <p>No patients yet.</p>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Photo</th>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Date of birth</th>
+                        <th>Email</th>
+                        <th>Phone</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Patients)
+                    {
+                        <tr>
+                            <td><img class="thumb" src="@(p.PhotoPath ?? "/images/no-photo.svg")" alt="Photo of @p.FullName" /></td>
+                            <td>@p.Id</td>
+                            <td>@p.FullName</td>
+                            <td>@p.DateOfBirth.ToString("yyyy-MM-dd")</td>
+                            <td>@p.Email</td>
+                            <td>@p.Phone</td>
+                            <td>
+                                <a class="btn btn-link" asp-action="Edit" asp-route-id="@p.Id">Edit</a>
+                                @* A POST form, never a GET link: a link could be followed by a crawler or prefetch and delete data. *@
+                                <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="inline-form">
+                                    <input type="hidden" name="page" value="@Model.Page" />
+                                    <button type="submit" class="btn btn-danger"
+                                            onclick="return confirm('Delete this patient? This cannot be undone.')">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination">
+            @if (Model.Page > 1)
+            {
+                <a class="btn" asp-action="Index" asp-route-page="@(Model.Page - 1)">Previous</a>
+            }
+            <span>Page @Model.Page of @Model.TotalPages</span>
+            @if (Model.Page < Model.TotalPages)
+            {
+                <a class="btn" asp-action="Index" asp-route-page="@(Model.Page + 1)">Next</a>
+            }
+        </div>
+    }
 </div>
