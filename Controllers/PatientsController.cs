@@ -110,53 +110,104 @@ public class PatientsController : Controller
     [HttpGet]
     public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
     {
-        // TODO (feature/patient-edit-delete):
-        //  1. var patient = await _db.Patients.FindAsync([id], cancellationToken);
-        //     if (patient == null) return NotFound();
-        //  2. Copy the fields into a new PatientInput (FullName, DateOfBirth, Email, Phone, City)
-        //     and set CurrentPhotoPath = patient.PhotoPath so the view can show it.
-        //  3. return View(input);
-        await Task.CompletedTask; // placeholder so this builds: delete once the real code awaits something
-        return View(new PatientInput());
+        var patient = await _db.Patients.FindAsync([id], cancellationToken);
+        if (patient == null)
+        {
+            return NotFound();
+        }
+
+        var input = new PatientInput
+        {
+            FullName = patient.FullName,
+            DateOfBirth = patient.DateOfBirth,
+            Email = patient.Email,
+            Phone = patient.Phone,
+            City = patient.City,
+            CurrentPhotoPath = patient.PhotoPath
+        };
+        return View(input);
     }
 
     // POST /Patients/Edit/5
     [HttpPost]
     public async Task<IActionResult> Edit(int id, PatientInput input, CancellationToken cancellationToken)
     {
-        // TODO (feature/patient-edit-delete):
-        //  1. Load the patient by id (404 if missing). Set input.CurrentPhotoPath = patient.PhotoPath
-        //     (it's [BindNever], so it is empty after a POST and the view needs it if we redisplay).
-        //  2. Same date-of-birth check as Create. A photo is OPTIONAL here.
-        //  3. if (!ModelState.IsValid) return View(input);
-        //  4. If input.Photo != null: newPhotoPath = await SavePhotoAsync(input.Photo, cancellationToken);
-        //     if it returns null, return View(input).
-        //  5. Copy input onto the loaded patient (same Trim / lower-case email / empty City -> null as Create).
-        //     If there is a new photo: remember oldPhotoPath = patient.PhotoPath, then patient.PhotoPath = newPhotoPath.
-        //  6. SaveChangesAsync with the same duplicate-email catch as Create
-        //     (in the catch: DeletePhoto(newPhotoPath), add the Email error, return View(input)).
-        //  7. Only AFTER the save succeeded: DeletePhoto(oldPhotoPath). (If the save failed, the old file
-        //     must still be there, because the database still points to it.)
-        //  8. TempData["Status"] = "Patient updated."; return RedirectToAction(nameof(Index));
-        await Task.CompletedTask; // placeholder so this builds: delete once the real code awaits something
-        return View(input);
+        var patient = await _db.Patients.FindAsync([id], cancellationToken);
+        if (patient == null)
+        {
+            return NotFound();
+        }
+        // [BindNever] leaves this empty after a POST, and the view needs it if we redisplay the form.
+        input.CurrentPhotoPath = patient.PhotoPath;
+
+        if (input.DateOfBirth > DateOnly.FromDateTime(DateTime.Today))
+        {
+            ModelState.AddModelError(nameof(PatientInput.DateOfBirth), "Date of birth can't be in the future.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return View(input);
+        }
+
+        string? newPhotoPath = null;
+        if (input.Photo != null)
+        {
+            newPhotoPath = await SavePhotoAsync(input.Photo, cancellationToken);
+            if (newPhotoPath == null)
+            {
+                return View(input); // SavePhotoAsync already added the error message
+            }
+        }
+
+        patient.FullName = input.FullName.Trim();
+        patient.DateOfBirth = input.DateOfBirth!.Value;
+        patient.Email = input.Email.Trim().ToLower();
+        patient.Phone = input.Phone.Trim();
+        patient.City = string.IsNullOrWhiteSpace(input.City) ? null : input.City.Trim();
+
+        string? oldPhotoPath = null;
+        if (newPhotoPath != null)
+        {
+            oldPhotoPath = patient.PhotoPath;
+            patient.PhotoPath = newPhotoPath;
+        }
+
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (AppDbContext.IsUniqueViolation(ex, AppDbContext.PatientsEmailUnique))
+        {
+            DeletePhoto(newPhotoPath); // the save failed, so don't keep the new file (null is ignored)
+            ModelState.AddModelError(nameof(PatientInput.Email), "This email is already registered.");
+            return View(input);
+        }
+
+        // Only after the save succeeded: the database no longer points to the old file.
+        DeletePhoto(oldPhotoPath);
+
+        TempData["Status"] = "Patient updated.";
+        return RedirectToAction(nameof(Index));
     }
 
     // POST /Patients/Delete/5   (form field "page" = the list page to go back to)
     [HttpPost]
     public async Task<IActionResult> Delete(int id, int page = 1, CancellationToken cancellationToken = default)
     {
-        // TODO (feature/patient-edit-delete):
-        //  1. var patient = await _db.Patients.FindAsync([id], cancellationToken);
-        //     if (patient == null) return NotFound();
-        //  2. _db.Patients.Remove(patient); await _db.SaveChangesAsync(cancellationToken);
-        //  3. Then delete the file: DeletePhoto(patient.PhotoPath);
-        //     (DB first: if the delete fails, the patient still has their photo.)
-        //  4. TempData["Status"] = "Patient deleted.";
-        //  5. return RedirectToAction(nameof(Index), new { page });
-        //     (Index clamps the page, so deleting the last row on the last page still works.)
-        await Task.CompletedTask; // placeholder so this builds: delete once the real code awaits something
-        TempData["Status"] = "Delete is not implemented yet.";
+        var patient = await _db.Patients.FindAsync([id], cancellationToken);
+        if (patient == null)
+        {
+            return NotFound();
+        }
+
+        var photoPath = patient.PhotoPath;
+        _db.Patients.Remove(patient);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        DeletePhoto(photoPath); // DB first: if the delete had failed, the patient would keep their photo
+
+        TempData["Status"] = "Patient deleted.";
         return RedirectToAction(nameof(Index), new { page });
     }
 

@@ -3,20 +3,14 @@
     ViewData["Title"] = "Edit patient";
 }
 
-@*
-    TODO (feature/patient-edit-delete):
-    - Same fields as Create.cshtml (copy them), with the same .field / .field-error markup.
-    - Above the Photo field show the current photo:
-          <img class="thumb" src="@(Model.CurrentPhotoPath ?? "/images/no-photo.svg")" alt="Current photo" />
-      and a hint: "Choose a new file only if you want to replace the photo."
-    - The patient id comes from the URL (/Patients/Edit/5); asp-action="Edit" keeps it in the
-      form's action automatically, so no hidden Id field is needed.
-*@
-
 <div class="page-header">
     <h1>Edit patient</h1>
     <a class="btn btn-link" asp-action="Index">Back to list</a>
 </div>
+
+<form asp-action="Delete" asp-route-id="@ViewContext.RouteData.Values["id"]" method="post">
+    <button type="submit" class="btn btn-danger" onclick="return confirm('Delete this patient? This cannot be undone.')">Delete</button>
+</form>
 
 <div class="card">
     @* enctype="multipart/form-data" is REQUIRED, or a new photo file is never sent to the server. *@
@@ -24,7 +18,43 @@
         <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
 
         <div class="form-grid">
-            @* TODO: the fields go here. *@
+            <div class="field">
+                <label asp-for="FullName"></label>
+                <input asp-for="FullName" />
+                <span asp-validation-for="FullName" class="field-error"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="DateOfBirth"></label>
+                <input asp-for="DateOfBirth" />
+                <span asp-validation-for="DateOfBirth" class="field-error"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="Email"></label>
+                <input asp-for="Email" />
+                <span asp-validation-for="Email" class="field-error"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="Phone"></label>
+                <input asp-for="Phone" />
+                <span asp-validation-for="Phone" class="field-error"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="City"></label>
+                <input asp-for="City" />
+                <span asp-validation-for="City" class="field-error"></span>
+            </div>
+
+            <div class="field">
+                <label asp-for="Photo"></label>
+                <img class="thumb" src="@(Model.CurrentPhotoPath ?? "/images/no-photo.svg")" alt="Current photo" />
+                <input asp-for="Photo" type="file" accept=".jpg,.jpeg,.png" />
+                <span>Choose a new file only if you want to replace the photo.</span>
+                <span asp-validation-for="Photo" class="field-error"></span>
+            </div>
         </div>
 
         <button type="submit" class="btn btn-primary">Save changes</button>
