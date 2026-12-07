@@ -1,7 +1,9 @@
 using HospitalInformationSystem.Data;
+using HospitalInformationSystem.Domain;
 using HospitalInformationSystem.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace HospitalInformationSystem.Controllers;
 
@@ -53,26 +55,55 @@ public class PatientsController : Controller
     [HttpPost]
     public async Task<IActionResult> Create(PatientInput input, CancellationToken cancellationToken)
     {
-        // TODO (feature/patient-register):
-        //  1. If input.Photo is null: ModelState.AddModelError(nameof(PatientInput.Photo), "Please choose a photo.")
-        //  2. If input.DateOfBirth is in the future (> DateOnly.FromDateTime(DateTime.Today)):
-        //     ModelState.AddModelError(nameof(PatientInput.DateOfBirth), "Date of birth can't be in the future.")
-        //  3. if (!ModelState.IsValid) return View(input);
-        //  4. var photoPath = await SavePhotoAsync(input.Photo, cancellationToken);
-        //     if (photoPath == null) return View(input);   // SavePhotoAsync already added the error message
-        //  5. Create a Domain.Patient from input (Trim() the text fields, store Email in lower case,
-        //     store City as null when it's empty), set PhotoPath = photoPath, _db.Patients.Add(patient).
-        //  6. try { await _db.SaveChangesAsync(cancellationToken); }
-        //     catch (DbUpdateException ex) when (AppDbContext.IsUniqueViolation(ex, AppDbContext.PatientsEmailUnique))
-        //     {
-        //         DeletePhoto(photoPath);   // the patient wasn't saved, so don't keep the file
-        //         ModelState.AddModelError(nameof(PatientInput.Email), "This email is already registered.");
-        //         return View(input);
-        //     }
-        //  7. TempData["Status"] = "Patient registered.";
-        //     return RedirectToAction(nameof(Index));
-        await Task.CompletedTask; // placeholder so this builds: delete once the real code awaits something
-        return View(input);
+        if (input.Photo == null)
+        {
+            ModelState.AddModelError(nameof(PatientInput.Photo), "Please choose a photo.");
+        }
+        if (input.DateOfBirth > DateOnly.FromDateTime(DateTime.Today))
+        {
+            ModelState.AddModelError(nameof(PatientInput.DateOfBirth), "Date of birth can't be in the future.");
+        }
+        if (!ModelState.IsValid)
+        {
+            return View(input);
+        }
+
+        var photoPath = await SavePhotoAsync(input.Photo!, cancellationToken);
+        if (photoPath == null)
+        {
+            return View(input);
+        }
+
+        var patient = new Patient
+        {
+            FullName = input.FullName.Trim(),
+            DateOfBirth = input.DateOfBirth!.Value,
+            Email = input.Email.Trim().ToLower(),
+            Phone = input.Phone.Trim(),
+            City = string.IsNullOrWhiteSpace(input.City) ? null : input.City.Trim(),
+            PhotoPath = photoPath,
+        };
+
+        _db.Patients.Add(patient);
+
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (AppDbContext.IsUniqueViolation(ex, AppDbContext.PatientsEmailUnique))
+        {
+            DeletePhoto(photoPath);
+            ModelState.AddModelError(nameof(PatientInput.Email), "This email is already registered.");
+            return View(input);
+        }
+        catch
+        {
+            DeletePhoto(photoPath);
+            throw;
+        }
+
+        TempData["Status"] = "Patient registered.";
+        return RedirectToAction(nameof(Index));
     }
 
     // GET /Patients/Edit/5
