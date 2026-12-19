@@ -42,6 +42,7 @@
                     }
                     @if (User.IsInRole("admin"))
                     {
+                        <a asp-controller="Dashboard" asp-action="Index">Dashboard</a>
                         <a asp-controller="Users" asp-action="Index">Users</a>
                     }
                     @if (User.IsInRole("patient"))

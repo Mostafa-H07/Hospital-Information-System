@@ -3,7 +3,8 @@
 -- =============================================================================
 -- Runs AFTER schema.sql (the app runs both on first start, or with
 -- `dotnet run -- --reset-db`; you can also run them by hand). All data is fictional.
---   - 50 patients (5 pages at 10 per page). photo_path is NULL for all of
+--   - 50 patients (5 pages at 10 per page), registered (created_at) over the
+--     last 7 months for the dashboard chart. photo_path is NULL for all of
 --     them, so the list shows the no-photo placeholder. The first patient's
 --     email is patient@hospital.test: the app links the demo patient login to
 --     them by that email.
@@ -79,6 +80,11 @@ INSERT INTO patients (full_name, date_of_birth, email, phone, city) VALUES
 ('Ramy Ezzat Tawfik',        '1975-10-17', 'ramy.tawfik@example.com',       '+20 15 0369 1470', 'Ismailia'),
 ('Dalia Sayed Metwally',     '1966-03-08', 'dalia.metwally@example.com',    '+20 10 1593 7531', 'Cairo'),
 ('Marwan Hatem Shehata',     '2004-12-25', 'marwan.shehata@example.com',    '+20 11 7531 1593', NULL);
+
+-- Spread the registration dates (created_at) over the last 7 months, so the
+-- dashboard's "new patients by month" chart has varied bars instead of one.
+-- (id * 37) % 210 gives each patient a different number of days ago, 0-209.
+UPDATE patients SET created_at = now() - make_interval(days => (id * 37) % 210);
 
 INSERT INTO departments (name) VALUES
 ('Dentistry');

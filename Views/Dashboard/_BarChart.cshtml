@@ -1,0 +1,19 @@
+@model List<LabelCount>
+@{
+    // Each bar's width is its value as a percentage of the largest value in this chart.
+    var max = Model.Count == 0 ? 0 : Model.Max(item => item.Total);
+}
+
+@* A CSS bar chart, no JavaScript: one row per item with the label, the bar and the number.
+   The width is the only inline style in the app, because it is the data itself. *@
+<div class="bar-chart">
+    @foreach (var item in Model)
+    {
+        var percent = max == 0 ? 0 : (int)Math.Round(100.0 * item.Total / max);
+        <div class="bar-row">
+            <span class="bar-label">@item.Label</span>
+            <span class="bar-track"><span class="bar-fill" style="width: @percent%"></span></span>
+            <span class="bar-value">@item.Total</span>
+        </div>
+    }
+</div>

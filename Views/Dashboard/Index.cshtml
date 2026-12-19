@@ -1,0 +1,67 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = "Dashboard";
+    var h = Model.Headline;
+}
+
+<div class="page-header">
+    <h1>Dashboard</h1>
+</div>
+
+<div class="stat-grid">
+    <div class="card stat"><span class="stat-value">@h.TotalPatients</span><span>patients</span></div>
+    <div class="card stat"><span class="stat-value">@h.TotalDoctors</span><span>doctors</span></div>
+    <div class="card stat"><span class="stat-value">@h.AppointmentsToday</span><span>appointments today</span></div>
+    <div class="card stat"><span class="stat-value">@h.UpcomingBooked</span><span>upcoming booked</span></div>
+    <div class="card stat"><span class="stat-value">@h.UnhandledMessages</span><span>unhandled messages</span></div>
+</div>
+
+<div class="section-grid">
+    <section class="card">
+        <h2>Appointments by status</h2>
+        <partial name="_BarChart" model="Model.ByStatus" />
+    </section>
+    <section class="card">
+        <h2>Appointments by type</h2>
+        <partial name="_BarChart" model="Model.ByType" />
+    </section>
+    <section class="card">
+        <h2>Completed visits per month</h2>
+        <partial name="_BarChart" model="Model.VisitsByMonth" />
+    </section>
+    <section class="card">
+        <h2>New patients per month</h2>
+        <partial name="_BarChart" model="Model.NewPatientsByMonth" />
+    </section>
+</div>
+
+<div class="section-grid">
+    <section class="card">
+        <h2>Appointments per doctor</h2>
+        <div class="table-scroll">
+            <table class="table">
+                <thead><tr><th>Doctor</th><th>Total</th><th>Completed</th><th>Cancelled</th><th>Booked</th></tr></thead>
+                <tbody>
+                    @foreach (var d in Model.PerDoctor)
+                    {
+                        <tr><td>@d.DoctorName</td><td>@d.Total</td><td>@d.Completed</td><td>@d.Cancelled</td><td>@d.Booked</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="card">
+        <h2>Top @Model.TopProcedures.Count procedures</h2>
+        <div class="table-scroll">
+            <table class="table">
+                <thead><tr><th>Procedure</th><th>Visits</th></tr></thead>
+                <tbody>
+                    @foreach (var p in Model.TopProcedures)
+                    {
+                        <tr><td>@p.Label</td><td>@p.Total</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>

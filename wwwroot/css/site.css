@@ -32,6 +32,10 @@
      .hero                the welcome card at the top of the home page
      .section-grid        two cards side by side on desktop, stacked on mobile
      .doctor-grid         a grid of .doctor-card links (photo, name, specialty)
+   Dashboard
+     .stat-grid / .stat   a row of headline number cards (.stat-value = the big number)
+     .bar-chart           a CSS bar chart: .bar-row holds .bar-label, .bar-track > .bar-fill
+                          (width set inline as a percentage) and .bar-value
      .pagination          Previous / Page X of Y / Next row
    ========================================================================== */
 
@@ -438,6 +442,62 @@ textarea:focus-visible {
 
 .doctor-card .photo {
     float: none;
+}
+
+/* ---- Dashboard ----------------------------------------------------------- */
+
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: var(--space);
+    margin-bottom: var(--space);
+}
+
+.stat-grid > .card {
+    margin-bottom: 0;
+}
+
+.stat {
+    display: flex;
+    flex-direction: column;
+    color: var(--color-muted);
+}
+
+.stat-value {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--color-primary);
+}
+
+.bar-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.bar-row {
+    display: grid;
+    grid-template-columns: 9rem 1fr 3rem;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.bar-track {
+    background: var(--color-primary-light);
+    border-radius: var(--radius);
+    height: 1.25rem;
+    overflow: hidden;
+}
+
+.bar-fill {
+    display: block;
+    height: 100%;
+    background: var(--color-primary);
+}
+
+.bar-value {
+    text-align: right;
+    font-weight: 600;
 }
 
 /* ---- Login page ---------------------------------------------------------- */
