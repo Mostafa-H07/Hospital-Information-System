@@ -29,6 +29,7 @@
                     @if (User.IsInRole("doctor"))
                     {
                         <a asp-controller="Appointments" asp-action="Index">My appointments</a>
+                        <a asp-controller="Doctors" asp-action="MyProfile">My profile</a>
                     }
                     @if (User.IsInRole("admin") || User.IsInRole("staff") || User.IsInRole("doctor"))
                     {

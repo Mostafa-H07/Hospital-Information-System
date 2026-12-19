@@ -296,6 +296,7 @@ public static class DatabaseInitializer
         var folders = new[]
         {
             UploadedFiles.PhotosFolder(env.WebRootPath),            // wwwroot/uploads/patients
+            UploadedFiles.DoctorPhotosFolder(env.WebRootPath),      // wwwroot/uploads/doctors
             UploadedFiles.PatientFilesFolder(env.ContentRootPath),  // App_Data/patient-files (private)
         };
         foreach (var folder in folders)

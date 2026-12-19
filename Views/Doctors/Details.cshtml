@@ -1,0 +1,41 @@
+@model DoctorDetailsViewModel
+@{
+    var d = Model.Doctor;
+    ViewData["Title"] = d.FullName;
+}
+
+<div class="page-header">
+    <h1>@d.FullName</h1>
+    <div>
+        @if (Model.CanEdit)
+        {
+            <a class="btn btn-primary" asp-action="Edit" asp-route-id="@d.Id">Edit profile</a>
+        }
+        <a class="btn btn-link" asp-action="Index">All dentists</a>
+    </div>
+</div>
+
+<div class="card">
+    <img class="photo" src="@(d.PhotoPath ?? "/images/no-photo.svg")" alt="Photo of @d.FullName" />
+    <dl class="details">
+        <dt>Specialty</dt><dd>@(d.Specialty ?? "-")</dd>
+        <dt>Department</dt><dd>@(d.Department?.Name ?? "-")</dd>
+        <dt>Email</dt><dd><a href="mailto:@d.Email">@d.Email</a></dd>
+    </dl>
+    @if (d.Bio != null)
+    {
+        <p>@d.Bio</p>
+    }
+</div>
+
+@if (Model.UpcomingAppointments != null)
+{
+    <div class="card">
+        <h2>Appointments</h2>
+        <p>
+            <strong>@Model.UpcomingAppointments</strong> booked appointments from today on.
+            <a asp-controller="Appointments" asp-action="Index" asp-route-doctor="@d.FullName" asp-route-status="booked"
+               asp-route-from="@DateTime.Today.ToString("yyyy-MM-dd")">See them in the appointment list</a>
+        </p>
+    </div>
+}

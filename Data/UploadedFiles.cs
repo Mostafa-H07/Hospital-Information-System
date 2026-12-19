@@ -4,7 +4,8 @@ namespace HospitalInformationSystem.Data;
 
 // Saving and deleting the files users upload, so the rules live in one place.
 //   Patient photos: wwwroot/uploads/patients/{Guid}{ext}
-//     Public (inside wwwroot): served as static files. patients.photo_path holds the web path,
+//   Doctor photos:  wwwroot/uploads/doctors/{Guid}{ext}
+//     Public (inside wwwroot): served as static files. photo_path holds the web path,
 //     e.g. "/uploads/patients/3f2a....jpg".
 //   Patient files (x-rays, reports, referrals): App_Data/patient-files/{Guid}{ext}
 //     PRIVATE (outside wwwroot): there is no URL for them. They can only be downloaded through
@@ -31,13 +32,38 @@ public static class UploadedFiles
         [".png"] = "image/png",
     };
 
-    // ---- Patient photos (public) --------------------------------------------------------------
+    // ---- Patient and doctor photos (public) ---------------------------------------------------
 
     // Checks and saves an uploaded photo. Returns the web path to store in PhotoPath.
     // If the file is not acceptable it adds an error on the form's "Photo" field and returns null,
     // so the caller just does: if (photoPath == null) return View(input);
-    public static async Task<string?> SavePatientPhotoAsync(IFormFile photo, ModelStateDictionary modelState,
+    public static Task<string?> SavePatientPhotoAsync(IFormFile photo, ModelStateDictionary modelState,
         string webRootPath, CancellationToken cancellationToken)
+    {
+        return SavePhotoAsync(photo, modelState, webRootPath, "patients", cancellationToken);
+    }
+
+    // The same rules, for a doctor's photo in wwwroot/uploads/doctors/.
+    public static Task<string?> SaveDoctorPhotoAsync(IFormFile photo, ModelStateDictionary modelState,
+        string webRootPath, CancellationToken cancellationToken)
+    {
+        return SavePhotoAsync(photo, modelState, webRootPath, "doctors", cancellationToken);
+    }
+
+    // Deletes a photo saved by SaveDoctorPhotoAsync. Does nothing if the path is null or the file is already gone.
+    public static void DeleteDoctorPhoto(string? photoPath, string webRootPath)
+    {
+        DeleteFile(photoPath, DoctorPhotosFolder(webRootPath));
+    }
+
+    public static string DoctorPhotosFolder(string webRootPath)
+    {
+        return Path.Combine(webRootPath, "uploads", "doctors");
+    }
+
+    // subfolder is "patients" or "doctors" (under wwwroot/uploads/).
+    private static async Task<string?> SavePhotoAsync(IFormFile photo, ModelStateDictionary modelState,
+        string webRootPath, string subfolder, CancellationToken cancellationToken)
     {
         if (!IsAcceptable(photo, PhotoTypes, MaxPhotoBytes, modelState, "Photo",
                 "The photo must be a .jpg, .jpeg or .png image.", "The photo must be 2 MB or smaller."))
@@ -45,8 +71,8 @@ public static class UploadedFiles
             return null;
         }
 
-        var fileName = await SaveAsync(photo, PhotosFolder(webRootPath), cancellationToken);
-        return $"/uploads/patients/{fileName}";
+        var fileName = await SaveAsync(photo, Path.Combine(webRootPath, "uploads", subfolder), cancellationToken);
+        return $"/uploads/{subfolder}/{fileName}";
     }
 
     // Deletes a photo saved by SavePatientPhotoAsync. Does nothing if the path is null or the file is already gone.

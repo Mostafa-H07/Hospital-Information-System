@@ -1,0 +1,21 @@
+@model List<Doctor>
+@{
+    ViewData["Title"] = "Our dentists";
+}
+
+<div class="page-header">
+    <h1>Our dentists</h1>
+</div>
+
+<div class="card">
+    <div class="doctor-grid">
+        @foreach (var d in Model)
+        {
+            <a class="doctor-card" asp-action="Details" asp-route-id="@d.Id">
+                <img class="photo" src="@(d.PhotoPath ?? "/images/no-photo.svg")" alt="Photo of @d.FullName" />
+                <strong>@d.FullName</strong>
+                <span>@d.Specialty</span>
+            </a>
+        }
+    </div>
+</div>

@@ -487,6 +487,8 @@ appsettings.Development.json
 # Uploaded patient photos and files stay on each machine; keep only the empty folders.
 wwwroot/uploads/patients/*
 !wwwroot/uploads/patients/.gitkeep
+wwwroot/uploads/doctors/*
+!wwwroot/uploads/doctors/.gitkeep
 # Private patient files (x-rays, reports), outside wwwroot.
 App_Data/patient-files/*
 !App_Data/patient-files/.gitkeep
