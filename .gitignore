@@ -487,3 +487,6 @@ appsettings.Development.json
 # Uploaded patient photos stay on each machine; keep only the empty folder.
 wwwroot/uploads/patients/*
 !wwwroot/uploads/patients/.gitkeep
+
+# Team conventions are kept locally, not in the repo
+CONVENTIONS.md
