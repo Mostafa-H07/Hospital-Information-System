@@ -29,6 +29,7 @@
      .photo               larger photo on a profile page
      .details             a <dl> of label/value pairs (profile details)
      .wrap                a table cell whose long text may wrap
+     .pagination          Previous / Page X of Y / Next row
    Public pages
      .hero                the welcome card at the top of the home page
      .section-grid        two cards side by side on desktop, stacked on mobile
@@ -37,7 +38,6 @@
      .stat-grid / .stat   a row of headline number cards (.stat-value = the big number)
      .bar-chart           a CSS bar chart: .bar-row holds .bar-label, .bar-track > .bar-fill
                           (width set inline as a percentage) and .bar-value
-     .pagination          Previous / Page X of Y / Next row
    ========================================================================== */
 
 :root {

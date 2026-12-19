@@ -6,7 +6,9 @@ for a **dental clinic**, built with ASP.NET Core MVC and PostgreSQL.
 **Phase 1** covers staff login and patient management (register, list, edit, delete).
 **Phase 2** (in progress) adds roles (admin, staff, doctor, patient), patient self-registration,
 admin account management, appointments with the dental workflow (consultation → treatment →
-follow-up), visit records, patient profiles with a history timeline, and private patient files.
+follow-up), visit records, patient profiles with a history timeline, private patient files, a public
+home page with a contact form, public doctor profiles, a messages inbox and an admin dashboard. All pages
+work on phones (the navigation folds into a "Menu" button).
 
 The team rules are in `CONVENTIONS.md`. It's kept locally (git-ignored), not in the repo.
 
@@ -35,7 +37,8 @@ conflicts over it.
 dotnet run
 ```
 
-Open the URL it prints (http://localhost:5133) and log in with one of the accounts below.
+Open the URL it prints (http://localhost:5133). You see the clinic's public home page; log in with one of
+the accounts below.
 
 If the console shows *"Could not connect to the database…"*, check the password in
 `appsettings.Development.json` and that PostgreSQL is running. The app stops (exit code 1) instead of
@@ -64,13 +67,13 @@ dotnet run -- --reset-db
 > app normally and your old data stays. Always run the reset from a terminal.
 
 This **deletes all data**: it re-runs `schema.sql` and `seed.sql` and deletes the uploaded files in
-`wwwroot/uploads/patients/` (photos) and `App_Data/patient-files/` (patient files). Use it after a schema change, or to get
+`wwwroot/uploads/patients/` and `wwwroot/uploads/doctors/` (photos) and `App_Data/patient-files/` (patient files). Use it after a schema change, or to get
 the sample data back. (`dotnet run --reset-db`, without the `--`, also works if your SDK passes it on.)
 
 A successful reset prints one line with the row counts:
 
 ```
-Database reset from schema.sql and seed.sql: 50 patients, 4 doctors, 120 appointments, 92 visits, 5 contact messages.
+Database reset from schema.sql and seed.sql: 50 patients, 4 doctors, 125 appointments, 92 visits, 5 contact messages.
 ```
 
 **If a script has an error, the app stops** (exit code 1) with a message naming the file, the line and
@@ -100,13 +103,24 @@ login accounts are recreated and linked):
 
 ## Pages and who can use them
 
+**Public pages** (no login needed):
+
+| Page | What it shows |
+|---|---|
+| `/` | The clinic's home page: services, opening hours, the dentists, contact details. Logged-in users get a button to their start page. |
+| `/Doctors`, `/Doctors/Details/5` | The dentists and each dentist's profile (photo, specialty, bio). |
+| `/Contact` | A contact form (name, email, phone, subject, message). It saves the message and shows a thank-you page. |
+| `/login`, `/register` (patients sign up), `/access-denied` | |
+
+**Pages that need a login:**
+
 | Page | admin | staff | doctor | patient |
 |---|:-:|:-:|:-:|:-:|
-| `/Patients`: patient list (choose 5/10/20/50 per page) | yes | yes | yes | - |
+| `/Patients`: patient list (type any number per page, 1–100) | yes | yes | yes | - |
 | `/Patients/Create`, `/Patients/Edit/5`, delete a patient | yes | yes | - | - |
 | `/Patients/Details/5`: profile, upcoming appointments, history, files | yes | yes | yes | - |
-| `/Appointments`: list with filters (date, doctor, status, type) | all | all | own only | - |
-| `/Appointments/Create`: book (prefilled from a profile or a "Book follow-up" link) | yes | yes | - | - |
+| `/Appointments`: list with filters (date, doctor name, status, type), any number per page | all | all | own only | - |
+| `/Appointments/Create`: book; the patient is picked by typing a name (prefilled from a profile or a "Book follow-up" link) | yes | yes | - | - |
 | `/Appointments/Reschedule/5`, cancel an appointment | yes | yes | - | - |
 | `/Appointments/Complete/5`: record the visit | yes | yes | own only | - |
 | Upload a patient file (on the profile) | yes | yes | yes | - |
@@ -114,7 +128,10 @@ login accounts are recreated and linked):
 | Delete a patient file | yes | yes | - | - |
 | `/MyProfile`: own details, appointments, history, files (read-only) | - | - | - | yes |
 | `/Users`: list users, create staff/doctor accounts | yes | - | - | - |
-| `/login`, `/register` (patients sign up), `/access-denied` | everyone | | | |
+| `/Messages`: contact-form inbox, mark a message handled (unhandled count in the navigation) | yes | yes | - | - |
+| `/Doctors/Edit/5`: edit a dentist's specialty, bio and photo | any | - | own only | - |
+| `/Doctors/MyProfile`: shortcut to the logged-in doctor's own profile ("My profile" link) | - | - | yes | - |
+| `/Dashboard`: clinic statistics and bar charts | yes | - | - | - |
 
 After login: admin and staff land on `/Patients`, doctors on `/Appointments` (their own, from today),
 patients on `/MyProfile`.
@@ -124,6 +141,11 @@ refuses a second booked appointment for the same doctor or the same patient in a
 indexes in `schema.sql`), and the app shows a friendly message. Cancelling keeps the row (status
 `cancelled`) and frees the slot. Completing is allowed from the appointment's start time and records the
 visit (procedure, teeth, notes, outcome) together with the status change.
+
+**Dashboard.** Every number on `/Dashboard` comes from a hand-written SQL query in
+`DashboardController` (run with `Database.SqlQuery`): totals, appointments by status and type,
+completed visits and new patients per month for the last six months (months with nothing show 0),
+appointments per doctor, and the most common procedures. The bars are plain CSS.
 
 **Patient files are private.** They are stored in `App_Data/patient-files/` (outside `wwwroot`, so
 they have no URL) and can only be downloaded through `/PatientFiles/Download/5`, which checks the user.
@@ -136,10 +158,10 @@ Created by `Data/DatabaseInitializer.cs` when the `users` table is empty (so aft
 |--------------------------|---------------|---------|--------------|---------------------------------------------------|
 | `admin@hospital.test`    | `Admin123!`   | admin   | `/Patients`  |                                                   |
 | `staff@hospital.test`    | `Staff123!`   | staff   | `/Patients`  |                                                   |
-| `dr.dina@hospital.test`  | `Doctor123!`  | doctor  | `/Patients`  | Dr. Dina Abdelmalek (General Dentistry)           |
-| `dr.karim@hospital.test` | `Doctor123!`  | doctor  | `/Patients`  | Dr. Karim Nassar (Orthodontics)                   |
-| `dr.hoda@hospital.test`  | `Doctor123!`  | doctor  | `/Patients`  | Dr. Hoda Fawzy (Endodontics)                      |
-| `dr.amr@hospital.test`   | `Doctor123!`  | doctor  | `/Patients`  | Dr. Amr Seif (Oral Surgery)                       |
+| `dr.dina@hospital.test`  | `Doctor123!`  | doctor  | `/Appointments` | Dr. Dina Abdelmalek (General Dentistry)           |
+| `dr.karim@hospital.test` | `Doctor123!`  | doctor  | `/Appointments` | Dr. Karim Nassar (Orthodontics)                   |
+| `dr.hoda@hospital.test`  | `Doctor123!`  | doctor  | `/Appointments` | Dr. Hoda Fawzy (Endodontics)                      |
+| `dr.amr@hospital.test`   | `Doctor123!`  | doctor  | `/Appointments` | Dr. Amr Seif (Oral Surgery)                       |
 | `patient@hospital.test`  | `Patient123!` | patient | `/MyProfile` | Ahmed Mohamed Hassan, the first seeded patient    |
 
 The doctor and patient accounts are linked by email: `seed.sql` gives those doctor and patient rows the
@@ -159,7 +181,11 @@ Hospital-Information-System/
 ├── Controllers/
 │   ├── AccountController.cs      # /login, /logout, /register, /access-denied
 │   ├── AppointmentsController.cs # appointment list, book, reschedule, cancel, complete
-│   ├── HomeController.cs         # "/" -> login (which forwards to the role's start page), error page
+│   ├── ContactController.cs      # /Contact: public contact form and thank-you page
+│   ├── DashboardController.cs    # /Dashboard: admin statistics from raw SQL queries
+│   ├── DoctorsController.cs      # /Doctors: public list and profiles, edit (admin or the doctor)
+│   ├── HomeController.cs         # "/" public home page, error page
+│   ├── MessagesController.cs     # /Messages: contact-form inbox for admin and staff
 │   ├── MyProfileController.cs    # /MyProfile, the logged-in patient's profile
 │   ├── PatientFilesController.cs # upload, download (permission check), delete patient files
 │   ├── PatientsController.cs     # patient list, details (profile), create/edit/delete
@@ -169,19 +195,25 @@ Hospital-Information-System/
 │   ├── DatabaseInitializer.cs    # creates the database, tables and login accounts at startup
 │   └── UploadedFiles.cs          # checking, saving and deleting photos and patient files
 ├── Domain/                       # classes that map to database tables (User, Patient, Appointment, ...)
-├── Models/                       # form and view models (AppointmentInput, PatientProfileViewModel, ...)
+├── Models/                       # form and view models (AppointmentInput, DashboardViewModel, ...)
+│                                 # and Paging.cs (reads the per-page number, clamped to 1..100)
 ├── Views/
 │   ├── Shared/_Layout.cshtml     # header (navigation depends on the role) + page frame
 │   ├── Shared/_PatientProfile.cshtml # profile sections shared by Patients/Details and MyProfile
 │   ├── Account/                  # login, register, access denied
 │   ├── Appointments/             # Index, Create, Reschedule, Complete
+│   ├── Contact/                  # Index (form), Thanks
+│   ├── Dashboard/                # Index, _BarChart (one CSS bar chart)
+│   ├── Doctors/                  # Index, Details, Edit
+│   ├── Home/                     # Index (public home page)
+│   ├── Messages/                 # Index (inbox)
 │   ├── MyProfile/                # the patient's profile (or "not linked" message)
 │   ├── Patients/                 # Index, Details, Create, Edit
 │   └── Users/                    # Index, Create
 ├── wwwroot/
 │   ├── css/site.css              # the only stylesheet
-│   ├── images/no-photo.svg       # placeholder when a patient has no photo
-│   └── uploads/patients/         # uploaded patient photos (public, git-ignored)
+│   ├── images/no-photo.svg       # placeholder when a patient or doctor has no photo
+│   └── uploads/                  # uploaded photos: patients/ and doctors/ (public, git-ignored)
 ├── Program.cs                    # app setup: database, login cookie, routing
 └── README.md
 ```
