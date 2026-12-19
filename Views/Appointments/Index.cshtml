@@ -25,14 +25,16 @@
         <input id="to" name="to" type="date" value="@Model.To?.ToString("yyyy-MM-dd")" />
         @if (Model.ShowDoctorFilter)
         {
-            <label for="doctorId">Doctor</label>
-            <select id="doctorId" name="doctorId">
-                <option value="">All</option>
+            @* A text box with a <datalist>: the browser suggests the doctors' names while typing
+               (built in, no JavaScript). The server matches any doctor whose name contains the text. *@
+            <label for="doctor">Doctor</label>
+            <input id="doctor" name="doctor" list="doctor-options" value="@Model.Doctor" placeholder="All doctors" />
+            <datalist id="doctor-options">
                 @foreach (var d in Model.Doctors)
                 {
-                    <option value="@d.Id" selected="@(d.Id == Model.DoctorId)">@d.FullName</option>
+                    <option value="@d.FullName"></option>
                 }
-            </select>
+            </datalist>
         }
         <label for="status">Status</label>
         <select id="status" name="status">
@@ -51,12 +53,7 @@
             }
         </select>
         <label for="pageSize">Per page</label>
-        <select id="pageSize" name="pageSize" onchange="this.form.submit()">
-            @foreach (var size in PatientListViewModel.AllowedPageSizes)
-            {
-                <option value="@size" selected="@(size == Model.PageSize)">@size</option>
-            }
-        </select>
+        <input id="pageSize" name="pageSize" type="number" min="1" max="@Paging.MaxPageSize" value="@Model.PageSize" class="input-small" />
         <button type="submit" class="btn">Filter</button>
         <a class="btn btn-link" asp-action="Index">From today</a>
     </form>

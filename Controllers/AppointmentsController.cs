@@ -25,10 +25,12 @@ public class AppointmentsController : Controller
         _db = db;
     }
 
-    // GET /Appointments?from=2026-12-01&to=2026-12-31&doctorId=2&status=booked&type=treatment&page=1&pageSize=10
+    // GET /Appointments?from=2026-12-01&to=2026-12-31&doctor=Dina&status=booked&type=treatment&page=1&pageSize=10
+    // "doctor" is text typed in the filter (with a <datalist> of the doctors' names as suggestions):
+    // it matches every doctor whose name contains it, so "Dina" or the full name both work.
     [HttpGet]
-    public async Task<IActionResult> Index(DateOnly? from, DateOnly? to, int? doctorId, string? status, string? type,
-        int page = 1, int pageSize = PatientListViewModel.DefaultPageSize, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> Index(DateOnly? from, DateOnly? to, string? doctor, string? status, string? type,
+        int page = 1, string? pageSize = null, CancellationToken cancellationToken = default)
     {
         // Default view (no query string at all, e.g. the menu link): from today onwards.
         // Once the filter form is used, an empty "from" means "all dates".
@@ -36,20 +38,20 @@ public class AppointmentsController : Controller
         {
             from = DateOnly.FromDateTime(DateTime.Today);
         }
-        if (!PatientListViewModel.AllowedPageSizes.Contains(pageSize))
-        {
-            pageSize = PatientListViewModel.DefaultPageSize;
-        }
+        var size = Paging.ParsePageSize(pageSize); // clamped to 1..100, see Paging
+        doctor = string.IsNullOrWhiteSpace(doctor) ? null : doctor.Trim();
         // Unknown values are ignored instead of causing an error.
         if (!AppointmentListViewModel.Statuses.Contains(status)) status = null;
         if (!AppointmentInput.Types.Contains(type)) type = null;
 
         var isDoctor = User.IsInRole("doctor");
+        int? ownDoctorId = null;
         if (isDoctor)
         {
             // A doctor always sees only their own appointments, whatever the URL says.
             // (-1 matches nothing if the account isn't linked to a doctor row.)
-            doctorId = await CurrentDoctorIdAsync(cancellationToken) ?? -1;
+            ownDoctorId = await CurrentDoctorIdAsync(cancellationToken) ?? -1;
+            doctor = null;
         }
 
         // Build the query step by step; EF turns it into one SELECT ... WHERE ... at the end.
@@ -64,32 +66,38 @@ public class AppointmentsController : Controller
             var toUtc = LocalDateToUtc(to.Value.AddDays(1)); // "to" includes the whole day
             query = query.Where(a => a.VisitDatetime < toUtc);
         }
-        if (doctorId != null) query = query.Where(a => a.DoctorId == doctorId);
+        if (ownDoctorId != null) query = query.Where(a => a.DoctorId == ownDoctorId);
+        if (doctor != null)
+        {
+            // ToLower + Contains becomes  lower(d.full_name) LIKE '%' || lower(@doctor) || '%'  in SQL.
+            var search = doctor.ToLower();
+            query = query.Where(a => a.Doctor.FullName.ToLower().Contains(search));
+        }
         if (status != null) query = query.Where(a => a.Status == status);
         if (type != null) query = query.Where(a => a.AppointmentType == type);
 
         var totalCount = await query.CountAsync(cancellationToken);
-        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)size));
         page = Math.Clamp(page, 1, totalPages);
 
         var appointments = await query
             .Include(a => a.Patient)
             .Include(a => a.Doctor)
             .OrderBy(a => a.VisitDatetime).ThenBy(a => a.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .Skip((page - 1) * size)
+            .Take(size)
             .ToListAsync(cancellationToken);
 
         return View(new AppointmentListViewModel
         {
             From = from,
             To = to,
-            DoctorId = isDoctor ? null : doctorId, // a doctor's own id isn't a "filter" in the links
+            Doctor = doctor,
             Status = status,
             Type = type,
             Appointments = appointments,
             Page = page,
-            PageSize = pageSize,
+            PageSize = size,
             TotalPages = totalPages,
             TotalCount = totalCount,
             ShowDoctorFilter = !isDoctor,
@@ -104,10 +112,16 @@ public class AppointmentsController : Controller
     {
         var input = new AppointmentInput
         {
-            PatientId = patientId,
             DoctorId = doctorId,
             AppointmentType = AppointmentInput.Types.Contains(type) ? type! : "consultation",
         };
+        // Prefilled patient: shown as read-only text (with a hidden PatientId), if they exist.
+        var patient = patientId == null ? null : await _db.Patients.FindAsync([patientId], cancellationToken);
+        if (patient != null)
+        {
+            input.PatientId = patient.Id;
+            input.PatientName = patient.FullName;
+        }
         await FillListsAsync(input, cancellationToken);
         return View(input);
     }
@@ -121,11 +135,28 @@ public class AppointmentsController : Controller
         {
             ModelState.AddModelError(nameof(AppointmentInput.AppointmentType), "Choose a type from the list.");
         }
-        var patientExists = await _db.Patients.AnyAsync(p => p.Id == input.PatientId, cancellationToken);
-        if (input.PatientId != null && !patientExists)
+        // Which patient? From the search box if something was typed there, otherwise from the
+        // hidden PatientId of a prefilled form. Either way the id is checked against the database:
+        // the browser's suggestions are only a convenience, never trusted.
+        if (!string.IsNullOrWhiteSpace(input.PatientSearch))
         {
-            ModelState.AddModelError(nameof(AppointmentInput.PatientId), "This patient doesn't exist.");
+            input.PatientId = PatientIdFromSearch(input.PatientSearch);
+            if (input.PatientId == null)
+            {
+                ModelState.AddModelError(nameof(AppointmentInput.PatientSearch), "Choose a patient from the suggestions.");
+            }
         }
+        else if (input.PatientId == null)
+        {
+            ModelState.AddModelError(nameof(AppointmentInput.PatientSearch), "Choose a patient.");
+        }
+        var patient = input.PatientId == null ? null : await _db.Patients.FindAsync([input.PatientId], cancellationToken);
+        if (input.PatientId != null && patient == null)
+        {
+            ModelState.AddModelError(nameof(AppointmentInput.PatientSearch), "This patient doesn't exist.");
+            input.PatientId = null;
+        }
+        input.PatientName = patient?.FullName;
         var doctor = input.DoctorId == null ? null : await _db.Doctors.FindAsync([input.DoctorId], cancellationToken);
         if (input.DoctorId != null && doctor == null)
         {
@@ -387,6 +418,14 @@ public class AppointmentsController : Controller
         }
 
         return RedirectToAction("Details", "Patients", new { id = appointment.PatientId });
+    }
+
+    // Reads the patient id from a datalist suggestion such as "Fatma Ali Ibrahim (#2, 1992-07-22)".
+    // Returns null if the text has no "(#number" in it (e.g. a name typed without picking a suggestion).
+    private static int? PatientIdFromSearch(string text)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(text, @"\(#(\d+)");
+        return match.Success && int.TryParse(match.Groups[1].Value, out var id) ? id : null;
     }
 
     // Checks the date and time of a booking or reschedule. Adds errors to ModelState and returns

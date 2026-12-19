@@ -14,11 +14,28 @@
 
         <div class="form-grid">
             <div class="field">
-                <label asp-for="PatientId"></label>
-                <select asp-for="PatientId" asp-items="@(new SelectList(Model.Patients, "Id", "FullName"))">
-                    <option value="">Choose a patient</option>
-                </select>
-                <span asp-validation-for="PatientId" class="field-error"></span>
+                <label asp-for="PatientSearch"></label>
+                @if (Model.PatientName != null)
+                {
+                    @* Prefilled (?patientId=): read-only, with the id in a hidden field. *@
+                    <input type="hidden" asp-for="PatientId" />
+                    <p><strong>@Model.PatientName</strong> (#@Model.PatientId)
+                        <a asp-action="Create" asp-route-doctorId="@Model.DoctorId" asp-route-type="@Model.AppointmentType">Change</a></p>
+                }
+                else
+                {
+                    @* A text box with a <datalist>: the browser suggests matching patients while typing
+                       (built in, no JavaScript). Each suggestion ends in "(#id, date of birth)", which also
+                       tells apart two patients with the same name; the server reads the id from it. *@
+                    <input asp-for="PatientSearch" list="patient-options" placeholder="Type a name" autocomplete="off" />
+                    <datalist id="patient-options">
+                        @foreach (var p in Model.Patients)
+                        {
+                            <option value="@($"{p.FullName} (#{p.Id}, {p.DateOfBirth:yyyy-MM-dd})")"></option>
+                        }
+                    </datalist>
+                }
+                <span asp-validation-for="PatientSearch" class="field-error"></span>
             </div>
             <div class="field">
                 <label asp-for="DoctorId"></label>

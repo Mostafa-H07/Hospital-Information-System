@@ -19,17 +19,12 @@
 
 <div class="card">
     @* A GET form, so the choice ends up in the URL: /Patients?pageSize=20. It has no "page"
-       field, so changing the size always goes back to page 1. The onchange submits the form
-       straight away; the Show button does the same when JavaScript is off. *@
+       field, so changing the size always goes back to page 1. The browser keeps the number
+       between 1 and 100 (min/max), and the server clamps it again (Paging.ParsePageSize). *@
     <form asp-action="Index" method="get" class="toolbar">
-        <label for="pageSize">Patients per page</label>
-        <select id="pageSize" name="pageSize" onchange="this.form.submit()">
-            @foreach (var size in PatientListViewModel.AllowedPageSizes)
-            {
-                <option value="@size" selected="@(size == Model.PageSize)">@size</option>
-            }
-        </select>
-        <button type="submit" class="btn">Show</button>
+        <label for="pageSize">Per page</label>
+        <input id="pageSize" name="pageSize" type="number" min="1" max="@Paging.MaxPageSize" value="@Model.PageSize" class="input-small" />
+        <button type="submit" class="btn">Apply</button>
     </form>
 
     @if (Model.TotalCount == 0)

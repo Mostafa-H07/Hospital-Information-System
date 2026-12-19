@@ -15,9 +15,21 @@ public class AppointmentInput
     public static readonly string[] TimeSlots =
         Enumerable.Range(0, 16).Select(i => new TimeOnly(9, 0).AddMinutes(30 * i).ToString("HH:mm")).ToArray();
 
-    [Required(ErrorMessage = "Choose a patient.")]
+    // The patient comes from one of two places (the controller decides):
+    //  - PatientSearch: the searchable text box. Its <datalist> suggestions look like
+    //    "Fatma Ali Ibrahim (#2, 1992-07-22)", and the server reads the id after "#".
+    //  - PatientId: a hidden field, when the form was opened with ?patientId= (from a profile or
+    //    a "Book follow-up" link) and the patient is shown as read-only text.
     [Display(Name = "Patient")]
     public int? PatientId { get; set; }
+
+    [StringLength(200)]
+    [Display(Name = "Patient")]
+    public string? PatientSearch { get; set; }
+
+    // The chosen patient's name, for the read-only display. Filled by the controller.
+    [BindNever, ValidateNever]
+    public string? PatientName { get; set; }
 
     [Required(ErrorMessage = "Choose a doctor.")]
     [Display(Name = "Doctor")]

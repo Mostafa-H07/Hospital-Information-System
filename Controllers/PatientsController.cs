@@ -26,20 +26,14 @@ public class PatientsController : Controller
 
     // GET /Patients?page=2&pageSize=20
     [HttpGet]
-    public async Task<IActionResult> Index(int page = 1, int pageSize = PatientListViewModel.DefaultPageSize,
-        CancellationToken cancellationToken = default)
+    public async Task<IActionResult> Index(int page = 1, string? pageSize = null, CancellationToken cancellationToken = default)
     {
-        // Only the sizes offered in the drop-down. A value that isn't a number (pageSize=abc)
-        // can't be bound to an int, so it also ends up here and falls back to the default.
-        if (!PatientListViewModel.AllowedPageSizes.Contains(pageSize))
-        {
-            pageSize = PatientListViewModel.DefaultPageSize;
-        }
+        var size = Paging.ParsePageSize(pageSize); // clamped to 1..100, see Paging
 
         var totalCount = await _db.Patients.CountAsync(cancellationToken);
 
         // At least 1 page, so an empty table still shows "Page 1 of 1".
-        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+        var totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)size));
 
         // Out-of-range page numbers (0, -3, 999) are clamped instead of causing an error.
         page = Math.Clamp(page, 1, totalPages);
@@ -47,15 +41,15 @@ public class PatientsController : Controller
         // OrderBy is required: without it the database may return rows in any order and pages overlap.
         var patients = await _db.Patients
             .OrderBy(p => p.Id)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
+            .Skip((page - 1) * size)
+            .Take(size)
             .ToListAsync(cancellationToken);
 
         return View(new PatientListViewModel
         {
             Patients = patients,
             Page = page,
-            PageSize = pageSize,
+            PageSize = size,
             TotalPages = totalPages,
             TotalCount = totalCount
         });
@@ -234,7 +228,7 @@ public class PatientsController : Controller
     // visits and patient_files rows. Then deletes their uploaded files from disk.
     [HttpPost]
     [Authorize(Roles = "admin,staff")]
-    public async Task<IActionResult> Delete(int id, int page = 1, int pageSize = PatientListViewModel.DefaultPageSize,
+    public async Task<IActionResult> Delete(int id, int page = 1, string? pageSize = null,
         CancellationToken cancellationToken = default)
     {
         var patient = await _db.Patients.FindAsync([id], cancellationToken);
@@ -264,6 +258,6 @@ public class PatientsController : Controller
         }
 
         TempData["Status"] = "Patient deleted, with their appointments, visits and files.";
-        return RedirectToAction(nameof(Index), new { page, pageSize });
+        return RedirectToAction(nameof(Index), new { page, pageSize = Paging.ParsePageSize(pageSize) });
     }
 }

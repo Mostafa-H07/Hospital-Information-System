@@ -17,7 +17,8 @@
      .field-error         red text under an input (asp-validation-for)
      .validation-summary  red box for asp-validation-summary
      .inline-form         a form that sits inline (e.g. Delete button in a table row)
-     .toolbar             a row of label + control + button above a table (e.g. page size)
+     .toolbar             a row of label + control + button above a table (filters, per page)
+     .input-small         a narrow input, e.g. the "Per page" number
    Messages
      .status              green "it worked" message (TempData["Status"])
    Tables
@@ -283,6 +284,10 @@ textarea:focus-visible {
     align-items: center;
     gap: 0.5rem;
     margin-bottom: var(--space);
+}
+
+.toolbar .input-small {
+    width: 5.5rem;
 }
 
 .toolbar input,

@@ -10,9 +10,12 @@
 --   - 1 department (Dentistry) and 4 dentists. Their emails (dr.dina@..., ...)
 --     are the emails of their login accounts, which the app creates and links.
 --     calendar_id stays NULL until step 4 (Google Calendar).
---   - 120 appointments over the last 6 months and the next 3 weeks:
---     92 completed, 8 cancelled (past), 20 booked (future);
---     37 consultations, 52 treatments, 31 follow-ups.
+--   - 125 appointments over the last 6 months and the next 3 weeks:
+--     92 completed, 8 cancelled (past), 20 booked (future), and 5 booked but
+--     already started (earlier today at 09:00 and 09:30, yesterday and the day
+--     before, across all four dentists): they are waiting to be completed, so
+--     "Complete" can be shown on seeded data;
+--     40 consultations, 54 treatments, 31 follow-ups.
 --     Dates are written relative to CURRENT_DATE, so the data always looks
 --     current after a reset. Every time is on a 30-minute slot between 09:00
 --     and 16:30, and no doctor or patient has two appointments in one slot
@@ -219,6 +222,12 @@ INSERT INTO seed_appointments VALUES
 ('aya.ragab@example.com', 'dr.dina@hospital.test',   -7, '09:30', 'consultation', 'completed', 'Routine check-up', 'Dental examination and x-rays', '26', 'Full examination with bitewing x-rays. Early caries found on 26.', 'Composite fillings planned.'),
 ('hana.lotfy@example.com', 'dr.dina@hospital.test',   -6, '14:00', 'follow_up', 'cancelled', 'Cancelled by the patient (travelling).', NULL, NULL, NULL, NULL),
 ('ali.mansour@example.com', 'dr.karim@hospital.test',   -2, '16:30', 'follow_up', 'completed', NULL, 'Aligner progress check', NULL, 'Teeth tracking well with the current aligners.', 'Next set of aligners given.'),
+-- Booked but already started, so they wait to be completed (to demonstrate "Complete"):
+('khaled.badawy@example.com', 'dr.dina@hospital.test',   -2, '10:00', 'treatment', 'booked', 'Composite filling', NULL, NULL, NULL, NULL),
+('ziad.hosny@example.com',    'dr.amr@hospital.test',    -1, '11:00', 'consultation', 'booked', 'Swelling behind the back teeth', NULL, NULL, NULL, NULL),
+('nada.elsayed@example.com',  'dr.karim@hospital.test',  -1, '14:30', 'treatment', 'booked', 'Braces adjustment', NULL, NULL, NULL, NULL),
+('omar.nabil@example.com',    'dr.dina@hospital.test',    0, '09:00', 'consultation', 'booked', 'Routine check-up', NULL, NULL, NULL, NULL),
+('reem.eldin@example.com',    'dr.hoda@hospital.test',    0, '09:30', 'consultation', 'booked', 'Pain when biting', NULL, NULL, NULL, NULL),
 ('karim.shawky@example.com', 'dr.hoda@hospital.test',    1, '15:00', 'follow_up', 'booked', 'Root canal review', NULL, NULL, NULL, NULL),
 ('mahmoud.fathy@example.com', 'dr.dina@hospital.test',    3, '13:30', 'follow_up', 'booked', 'Gum health review', NULL, NULL, NULL, NULL),
 ('omar.nabil@example.com', 'dr.hoda@hospital.test',    5, '12:30', 'follow_up', 'booked', 'Root canal review', NULL, NULL, NULL, NULL),
