@@ -5,6 +5,7 @@
 
    Layout
      .container           centered page width
+     (header)             .nav-toggle / .nav-toggle-label / .nav-panel: the CSS-only mobile menu
      .page-header         title on the left, action button on the right
      .card                white box with border and shadow; wrap page content in it
    Buttons (use on <a> or <button>)
@@ -80,6 +81,15 @@ h1 {
     margin: 0 0 var(--space);
 }
 
+/* A heading at the top of a card or next to a button needs no space above it. */
+.card > h2:first-child {
+    margin-top: 0;
+}
+
+.page-header h2 {
+    margin: 0;
+}
+
 a {
     color: var(--color-primary);
 }
@@ -113,6 +123,33 @@ main.container {
 .site-name {
     font-weight: 700;
     font-size: 1.1rem;
+}
+
+/* The links and the user box. On desktop they sit in one row next to the clinic name. */
+.nav-panel {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: calc(var(--space) * 1.5);
+}
+
+.site-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+}
+
+/* The mobile "Menu" toggle (see _Layout): hidden on desktop. The checkbox is visually hidden
+   but stays focusable, so the menu also works with the keyboard. */
+.nav-toggle {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+.nav-toggle-label {
+    display: none;
 }
 
 .site-nav a {
@@ -381,6 +418,7 @@ textarea:focus-visible {
 
 .table td.wrap {
     white-space: normal;
+    min-width: 14rem;   /* so the text doesn't squeeze into a narrow column on phones */
 }
 
 .pagination {
@@ -415,6 +453,13 @@ textarea:focus-visible {
 
 .section-grid > .card {
     margin-bottom: 0;
+}
+
+/* Grid children may shrink below their content's width; without this a wide
+   table or a date input pushes its card past the edge of a phone screen. */
+.section-grid > *,
+.form-grid > * {
+    min-width: 0;
 }
 
 .doctor-grid {
@@ -514,10 +559,93 @@ textarea:focus-visible {
 }
 
 /* ---- Mobile -------------------------------------------------------------- */
+/* One breakpoint: below 700px (phones, ~375px wide) everything stacks into one column. */
 
 @media (max-width: 700px) {
+    /* Navigation collapses behind the "Menu" button (checkbox technique, no JavaScript). */
+    .nav-toggle-label {
+        display: inline-block;
+        margin-left: auto;
+        padding: 0.5rem 0.9rem;
+        border: 1px solid rgba(255, 255, 255, 0.6);
+        border-radius: var(--radius);
+        cursor: pointer;
+    }
+
+    .nav-toggle:focus-visible + .nav-toggle-label {
+        outline: 2px solid #fff;
+        outline-offset: 2px;
+    }
+
+    .nav-panel {
+        display: none;
+        flex-basis: 100%;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        padding-bottom: var(--space);
+    }
+
+    .nav-toggle:checked ~ .nav-panel {
+        display: flex;
+    }
+
+    .site-nav {
+        flex-direction: column;
+        gap: 0;
+    }
+
+    .site-nav a {
+        padding: 0.75rem 0;               /* big enough to tap */
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .site-user {
+        margin-left: 0;
+        justify-content: space-between;
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
+        padding-top: 0.5rem;
+    }
+
+    /* Buttons and inputs at least 44px high, so they are easy to tap. */
+    .btn,
+    .field input,
+    .field select,
+    .field textarea,
+    .toolbar input,
+    .toolbar select {
+        min-height: 44px;
+    }
+
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
     .form-grid {
         grid-template-columns: 1fr;
+    }
+
+    /* Two-column sections (home page, profile, dashboard) stack vertically. */
+    .section-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .photo {
+        float: none;
+        display: block;
+        margin-bottom: var(--space);
+    }
+
+    .bar-row {
+        grid-template-columns: 6.5rem 1fr 2.5rem;
+    }
+
+    /* Filter rows: each control gets a full line instead of squeezing side by side. */
+    .toolbar input:not(.input-small),
+    .toolbar select {
+        flex: 1 1 100%;
     }
 
     .page-header {

@@ -22,51 +22,62 @@
         <div class="container site-header-inner">
             <a class="site-name" asp-controller="Home" asp-action="Index">City Dental Clinic</a>
 
-            @if (User.Identity?.IsAuthenticated == true)
-            {
-                @* Only the links the current role may open (the controllers check again with [Authorize]). *@
-                <nav class="site-nav">
-                    @if (User.IsInRole("doctor"))
-                    {
-                        <a asp-controller="Appointments" asp-action="Index">My appointments</a>
-                        <a asp-controller="Doctors" asp-action="MyProfile">My profile</a>
-                    }
-                    @if (User.IsInRole("admin") || User.IsInRole("staff") || User.IsInRole("doctor"))
-                    {
-                        <a asp-controller="Patients" asp-action="Index">Patients</a>
-                    }
-                    @if (User.IsInRole("admin") || User.IsInRole("staff"))
-                    {
-                        <a asp-controller="Appointments" asp-action="Index">Appointments</a>
-                        <a asp-controller="Messages" asp-action="Index">Messages (@unhandledMessages)</a>
-                    }
-                    @if (User.IsInRole("admin"))
-                    {
-                        <a asp-controller="Dashboard" asp-action="Index">Dashboard</a>
-                        <a asp-controller="Users" asp-action="Index">Users</a>
-                    }
-                    @if (User.IsInRole("patient"))
-                    {
-                        <a asp-controller="MyProfile" asp-action="Index">My profile</a>
-                    }
-                </nav>
-                <div class="site-user">
-                    <span>@User.Identity.Name</span>
-                    @* Logout is a POST form (with the antiforgery token), not a link. *@
-                    <form asp-controller="Account" asp-action="Logout" method="post">
-                        <button type="submit" class="btn btn-link">Log out</button>
-                    </form>
-                </div>
-            }
-            else
-            {
-                <nav class="site-nav">
-                    <a asp-controller="Doctors" asp-action="Index">Our dentists</a>
-                    <a asp-controller="Contact" asp-action="Index">Contact</a>
-                    <a asp-controller="Account" asp-action="Login">Log in</a>
-                    <a asp-controller="Account" asp-action="Register">Create an account</a>
-                </nav>
-            }
+            @* Mobile menu without JavaScript. On small screens the links are hidden and a "Menu"
+               label is shown. Clicking a <label for="..."> ticks its checkbox, and the CSS rule
+               .nav-toggle:checked ~ .nav-panel shows the links while it is ticked. The checkbox is
+               only visually hidden, so it can still be reached with the keyboard (Tab + Space).
+               On desktop the label is hidden and the links are always shown. *@
+            <input type="checkbox" id="nav-toggle" class="nav-toggle" />
+            <label for="nav-toggle" class="nav-toggle-label">Menu</label>
+
+            <div class="nav-panel">
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    @* Only the links the current role may open (the controllers check again with [Authorize]). *@
+                    <nav class="site-nav">
+                        @if (User.IsInRole("doctor"))
+                        {
+                            <a asp-controller="Appointments" asp-action="Index">My appointments</a>
+                            <a asp-controller="Doctors" asp-action="MyProfile">My profile</a>
+                        }
+                        @if (User.IsInRole("admin") || User.IsInRole("staff") || User.IsInRole("doctor"))
+                        {
+                            <a asp-controller="Patients" asp-action="Index">Patients</a>
+                        }
+                        @if (User.IsInRole("admin") || User.IsInRole("staff"))
+                        {
+                            <a asp-controller="Appointments" asp-action="Index">Appointments</a>
+                            <a asp-controller="Messages" asp-action="Index">Messages (@unhandledMessages)</a>
+                        }
+                        @if (User.IsInRole("admin"))
+                        {
+                            <a asp-controller="Dashboard" asp-action="Index">Dashboard</a>
+                            <a asp-controller="Users" asp-action="Index">Users</a>
+                        }
+                        @if (User.IsInRole("patient"))
+                        {
+                            <a asp-controller="MyProfile" asp-action="Index">My profile</a>
+                        }
+                        <a asp-controller="Doctors" asp-action="Index">Our dentists</a>
+                    </nav>
+                    <div class="site-user">
+                        <span>@User.Identity.Name</span>
+                        @* Logout is a POST form (with the antiforgery token), not a link. *@
+                        <form asp-controller="Account" asp-action="Logout" method="post">
+                            <button type="submit" class="btn btn-link">Log out</button>
+                        </form>
+                    </div>
+                }
+                else
+                {
+                    <nav class="site-nav">
+                        <a asp-controller="Doctors" asp-action="Index">Our dentists</a>
+                        <a asp-controller="Contact" asp-action="Index">Contact</a>
+                        <a asp-controller="Account" asp-action="Login">Log in</a>
+                        <a asp-controller="Account" asp-action="Register">Create an account</a>
+                    </nav>
+                }
+            </div>
         </div>
     </header>
 
