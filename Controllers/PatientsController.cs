@@ -202,6 +202,8 @@ public class PatientsController : Controller
     }
 
     // POST /Patients/Delete/5   (form field "page" = the list page to go back to)
+    // Deletes the patient and, through ON DELETE CASCADE in schema.sql, their appointments,
+    // visits and patient_files rows. Then deletes their uploaded files from disk.
     [HttpPost]
     public async Task<IActionResult> Delete(int id, int page = 1, CancellationToken cancellationToken = default)
     {
@@ -211,13 +213,26 @@ public class PatientsController : Controller
             return NotFound();
         }
 
+        // Read the file paths BEFORE the delete: afterwards the patient_files rows are gone.
         var photoPath = patient.PhotoPath;
+        var filePaths = await _db.PatientFiles
+            .Where(f => f.PatientId == id)
+            .Select(f => f.FilePath)
+            .ToListAsync(cancellationToken);
+
+        // Step 4: also delete this patient's future appointments from Google Calendar here.
+
         _db.Patients.Remove(patient);
         await _db.SaveChangesAsync(cancellationToken);
 
-        DeletePhoto(photoPath); // DB first: if the delete had failed, the patient would keep their photo
+        // Only after the database delete succeeded: if it had failed, the patient would keep their files.
+        DeletePhoto(photoPath);
+        foreach (var filePath in filePaths)
+        {
+            DeletePatientFile(filePath);
+        }
 
-        TempData["Status"] = "Patient deleted.";
+        TempData["Status"] = "Patient deleted, with their appointments, visits and files.";
         return RedirectToAction(nameof(Index), new { page });
     }
 
@@ -269,6 +284,18 @@ public class PatientsController : Controller
 
         // GetFileName keeps us inside the uploads folder whatever the stored path contains.
         var fullPath = Path.Combine(_env.WebRootPath, "uploads", "patients", Path.GetFileName(photoPath));
+        if (System.IO.File.Exists(fullPath))
+        {
+            System.IO.File.Delete(fullPath);
+        }
+    }
+
+    // Deletes a file of a patient_files row from wwwroot/uploads/patient-files/.
+    // Does nothing if the file is already gone.
+    private void DeletePatientFile(string filePath)
+    {
+        // GetFileName keeps us inside the uploads folder whatever the stored path contains.
+        var fullPath = Path.Combine(_env.WebRootPath, "uploads", "patient-files", Path.GetFileName(filePath));
         if (System.IO.File.Exists(fullPath))
         {
             System.IO.File.Delete(fullPath);

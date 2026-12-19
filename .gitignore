@@ -484,9 +484,11 @@ $RECYCLE.BIN/
 # --- Hospital Information System ---
 # Each teammate's own connection string (with their password). Copy appsettings.Development.example.json.
 appsettings.Development.json
-# Uploaded patient photos stay on each machine; keep only the empty folder.
+# Uploaded patient photos and files stay on each machine; keep only the empty folders.
 wwwroot/uploads/patients/*
 !wwwroot/uploads/patients/.gitkeep
+wwwroot/uploads/patient-files/*
+!wwwroot/uploads/patient-files/.gitkeep
 
 # Team conventions are kept locally, not in the repo
 CONVENTIONS.md

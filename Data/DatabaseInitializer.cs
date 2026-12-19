@@ -233,11 +233,16 @@ public static class DatabaseInitializer
     private static async Task<string> CountRowsAsync(NpgsqlConnection connection)
     {
         await using var command = new NpgsqlCommand(
-            "SELECT (SELECT count(*) FROM patients), (SELECT count(*) FROM doctors), (SELECT count(*) FROM appointments)",
+            """
+            SELECT (SELECT count(*) FROM patients), (SELECT count(*) FROM doctors),
+                   (SELECT count(*) FROM appointments), (SELECT count(*) FROM visits),
+                   (SELECT count(*) FROM contact_messages)
+            """,
             connection);
         await using var reader = await command.ExecuteReaderAsync();
         await reader.ReadAsync();
-        return $"{reader.GetInt64(0)} patients, {reader.GetInt64(1)} doctors, {reader.GetInt64(2)} appointments";
+        return $"{reader.GetInt64(0)} patients, {reader.GetInt64(1)} doctors, {reader.GetInt64(2)} appointments, " +
+               $"{reader.GetInt64(3)} visits, {reader.GetInt64(4)} contact messages";
     }
 
     // The same two accounts the README lists. Done in C# (not seed.sql) because the password
@@ -260,20 +265,23 @@ public static class DatabaseInitializer
         logger.LogInformation("Created the login accounts admin@hospital.test and staff@hospital.test.");
     }
 
-    // Used only by the reset: the files belong to patients that no longer exist.
+    // Used only by the reset: the photos and files belong to patients that no longer exist.
     private static void DeleteUploadedFiles(IWebHostEnvironment env)
     {
-        var folder = Path.Combine(env.WebRootPath, "uploads", "patients");
-        if (!Directory.Exists(folder))
+        foreach (var folderName in new[] { "patients", "patient-files" })
         {
-            return;
-        }
-
-        foreach (var file in Directory.GetFiles(folder))
-        {
-            if (Path.GetFileName(file) != ".gitkeep")
+            var folder = Path.Combine(env.WebRootPath, "uploads", folderName);
+            if (!Directory.Exists(folder))
             {
-                File.Delete(file);
+                continue;
+            }
+
+            foreach (var file in Directory.GetFiles(folder))
+            {
+                if (Path.GetFileName(file) != ".gitkeep")
+                {
+                    File.Delete(file);
+                }
             }
         }
     }

@@ -1,18 +1,30 @@
 -- =============================================================================
--- Hospital Information System - sample data
+-- Hospital Information System (dental clinic) - sample data
 -- =============================================================================
 -- Runs AFTER schema.sql (the app runs both on first start, or with
 -- `dotnet run -- --reset-db`; you can also run them by hand). All data is fictional.
 --   - 50 patients (5 pages at 10 per page). photo_path is NULL for all of
---     them, so the list shows the no-photo placeholder.
---   - 3 departments and 6 doctors (Phase 2 tables).
---   - No appointments yet.
---   - No users: the staff accounts are created by Data/DatabaseInitializer.cs
---     when the app starts, because the password hashes must come from the app.
+--     them, so the list shows the no-photo placeholder. The first patient's
+--     email is patient@hospital.test: the app links the demo patient login to
+--     them by that email.
+--   - 1 department (Dentistry) and 4 dentists. Their emails (dr.dina@..., ...)
+--     are the emails of their login accounts, which the app creates and links.
+--     calendar_id stays NULL until step 4 (Google Calendar).
+--   - 120 appointments over the last 6 months and the next 3 weeks:
+--     92 completed, 8 cancelled (past), 20 booked (future);
+--     37 consultations, 52 treatments, 31 follow-ups.
+--     Dates are written relative to CURRENT_DATE, so the data always looks
+--     current after a reset. Several patients have a full journey:
+--     consultation -> treatment -> follow-up.
+--   - One visits row (the clinical record) for every completed appointment.
+--   - 5 contact messages, 2 of them handled.
+--   - No users and no user_id links: the login accounts are created by
+--     Data/DatabaseInitializer.cs when the app starts, because the password
+--     hashes must come from the app.
 -- =============================================================================
 
 INSERT INTO patients (full_name, date_of_birth, email, phone, city) VALUES
-('Ahmed Mohamed Hassan',     '1985-03-14', 'ahmed.hassan@example.com',      '+20 10 1234 5678', 'Cairo'),
+('Ahmed Mohamed Hassan',     '1985-03-14', 'patient@hospital.test',         '+20 10 1234 5678', 'Cairo'),
 ('Fatma Ali Ibrahim',        '1992-07-22', 'fatma.ibrahim@example.com',     '+20 11 2345 6789', 'Giza'),
 ('Mohamed Mahmoud Saleh',    '1978-11-05', 'mohamed.saleh@example.com',     '+20 12 3456 7890', 'Alexandria'),
 ('Nour El-Din Mostafa',      '2001-01-30', 'nour.mostafa@example.com',      '+20 15 4567 8901', NULL),
@@ -64,22 +76,201 @@ INSERT INTO patients (full_name, date_of_birth, email, phone, city) VALUES
 ('Marwan Hatem Shehata',     '2004-12-25', 'marwan.shehata@example.com',    '+20 11 7531 1593', NULL);
 
 INSERT INTO departments (name) VALUES
-('Cardiology'),
-('Pediatrics'),
-('Orthopedics');
+('Dentistry');
 
--- Look departments up by name instead of hard-coding ids, so this still works
--- if the identity values ever differ.
-INSERT INTO doctors (full_name, email, phone, specialty, department_id) VALUES
-('Dr. Magdy Abdelfattah', 'magdy.abdelfattah@hospital.test', '+20 10 2000 1001', 'Interventional Cardiology',
-    (SELECT id FROM departments WHERE name = 'Cardiology')),
-('Dr. Nermeen Fahmy',     'nermeen.fahmy@hospital.test',     '+20 11 2000 1002', 'Cardiac Imaging',
-    (SELECT id FROM departments WHERE name = 'Cardiology')),
-('Dr. Hany El-Shazly',    'hany.elshazly@hospital.test',     '+20 12 2000 1003', 'Neonatology',
-    (SELECT id FROM departments WHERE name = 'Pediatrics')),
-('Dr. Ghada Mourad',      'ghada.mourad@hospital.test',      '+20 15 2000 1004', 'General Pediatrics',
-    (SELECT id FROM departments WHERE name = 'Pediatrics')),
-('Dr. Sameh Abouzeid',    'sameh.abouzeid@hospital.test',    '+20 10 2000 1005', 'Joint Replacement',
-    (SELECT id FROM departments WHERE name = 'Orthopedics')),
-('Dr. Inas Galal',        'inas.galal@hospital.test',        '+20 11 2000 1006', 'Sports Medicine',
-    (SELECT id FROM departments WHERE name = 'Orthopedics'));
+-- Look the department up by name instead of hard-coding ids, so this still
+-- works if the identity values ever differ.
+INSERT INTO doctors (full_name, email, phone, specialty, department_id, bio) VALUES
+('Dr. Dina Abdelmalek', 'dr.dina@hospital.test',  '+20 10 3000 2001', 'General Dentistry',
+    (SELECT id FROM departments WHERE name = 'Dentistry'),
+    'Dr. Dina has 12 years of experience in family dentistry. She looks after check-ups, cleanings, fillings and whitening, and is known for putting nervous patients at ease.'),
+('Dr. Karim Nassar',    'dr.karim@hospital.test', '+20 11 3000 2002', 'Orthodontics',
+    (SELECT id FROM departments WHERE name = 'Dentistry'),
+    'Dr. Karim straightens teeth for teenagers and adults with fixed braces and clear aligners. He trained in orthodontics at Cairo University.'),
+('Dr. Hoda Fawzy',      'dr.hoda@hospital.test',  '+20 12 3000 2003', 'Endodontics',
+    (SELECT id FROM departments WHERE name = 'Dentistry'),
+    'Dr. Hoda specialises in root canal treatment and saving teeth that would otherwise be lost. She uses a dental microscope for precise, comfortable treatment.'),
+('Dr. Amr Seif',        'dr.amr@hospital.test',   '+20 15 3000 2004', 'Oral Surgery',
+    (SELECT id FROM departments WHERE name = 'Dentistry'),
+    'Dr. Amr performs wisdom tooth removal, extractions and dental implants. He has placed more than a thousand implants.');
+
+-- Appointments and their visit records.
+-- Each row below is one appointment. The last four columns are the visit
+-- record (procedure, teeth, notes, outcome), filled in only for completed
+-- appointments. The rows go into a temporary table first, so that the two
+-- INSERTs below can look patients and doctors up by email instead of
+-- hard-coding ids, and give each completed appointment its visit row.
+-- day_offset is the number of days from today (negative = in the past).
+DROP TABLE IF EXISTS seed_appointments;
+CREATE TEMP TABLE seed_appointments (
+    patient_email    VARCHAR(254),
+    doctor_email     VARCHAR(254),
+    day_offset       INTEGER,
+    start_time       TIME,
+    appointment_type VARCHAR(20),
+    status           VARCHAR(20),
+    notes            TEXT,
+    procedure        VARCHAR(150),
+    teeth            VARCHAR(50),
+    visit_notes      TEXT,
+    outcome          TEXT
+);
+
+INSERT INTO seed_appointments VALUES
+('menna.helmy@example.com', 'dr.hoda@hospital.test', -178, '10:30', 'follow_up', 'completed', NULL, 'Root canal review', '36', 'Tooth 36 symptom-free. X-ray shows healing.', 'Healing well. Review in 6 months.'),
+('hossam.ghoneim@example.com', 'dr.amr@hospital.test', -176, '12:30', 'consultation', 'completed', 'Swelling behind the back teeth', 'Surgical assessment', '18', 'Impacted wisdom tooth 18 with repeated infections. Panoramic x-ray taken.', 'Surgical extraction planned.'),
+('fatma.ibrahim@example.com', 'dr.karim@hospital.test', -175, '09:30', 'consultation', 'completed', 'Wants to straighten crooked teeth', 'Orthodontic assessment', NULL, 'Crowding in the upper and lower arches. Impressions and photos taken.', 'Fixed braces recommended. Treatment plan explained.'),
+('salma.gamal@example.com', 'dr.karim@hospital.test', -174, '09:30', 'consultation', 'completed', 'Gap between front teeth', 'Orthodontic assessment', NULL, 'Mild spacing between the upper front teeth. Patient prefers clear aligners.', 'Clear aligner plan prepared.'),
+('samy.wahdan@example.com', 'dr.karim@hospital.test', -171, '09:00', 'consultation', 'completed', 'Gap between front teeth', 'Orthodontic assessment', NULL, 'Mild spacing between the upper front teeth. Patient prefers clear aligners.', 'Clear aligner plan prepared.'),
+('youssef.fawzy@example.com', 'dr.amr@hospital.test', -170, '15:00', 'consultation', 'completed', 'Wants to replace a missing tooth', 'Implant assessment', '46', 'Missing tooth 46. CBCT scan shows enough bone.', 'Implant placement planned.'),
+('ziad.hosny@example.com', 'dr.karim@hospital.test', -168, '15:30', 'treatment', 'completed', NULL, 'Braces adjustment', NULL, 'Archwire changed and elastics replaced.', 'Good progress. Next adjustment in 4 weeks.'),
+('shaimaa.hegazy@example.com', 'dr.dina@hospital.test', -165, '15:30', 'consultation', 'cancelled', 'Patient did not attend.', NULL, NULL, NULL, NULL),
+('rana.ezzat@example.com', 'dr.hoda@hospital.test', -163, '15:00', 'consultation', 'completed', 'Pain when biting', 'Endodontic assessment', '15', 'Cracked tooth suspected on 15. Pulp tests done.', 'Root canal treatment planned, then a crown.'),
+('dalia.metwally@example.com', 'dr.dina@hospital.test', -162, '09:00', 'treatment', 'completed', NULL, 'Fissure sealants', '16, 26, 36, 46', 'Sealants applied to the first molars.', 'Sealants intact. Review at the next check-up.'),
+('jana.elkady@example.com', 'dr.dina@hospital.test', -162, '11:30', 'treatment', 'completed', NULL, 'Composite filling', '36', 'Caries removed on 36 and a composite filling placed under local anaesthetic.', 'Filling placed. Bite checked and adjusted.'),
+('fatma.ibrahim@example.com', 'dr.karim@hospital.test', -160, '09:30', 'treatment', 'completed', NULL, 'Fixed braces fitting', NULL, 'Brackets bonded on both arches and the first wires placed.', 'Braces fitted. Care instructions given.'),
+('tamer.abdallah@example.com', 'dr.hoda@hospital.test', -160, '10:00', 'consultation', 'completed', 'Pain when biting', 'Endodontic assessment', '25', 'Cracked tooth suspected on 25. Pulp tests done.', 'Root canal treatment planned, then a crown.'),
+('salma.gamal@example.com', 'dr.amr@hospital.test', -160, '11:30', 'follow_up', 'completed', NULL, 'Post-extraction check', '38', 'Socket at 38 healing well. Stitches removed.', 'No further treatment needed.'),
+('rana.ezzat@example.com', 'dr.amr@hospital.test', -160, '12:00', 'follow_up', 'completed', NULL, 'Implant healing check', '14', 'Implant at 14 stable, gum healthy.', 'Ready for the crown impression.'),
+('ibrahim.salem@example.com', 'dr.karim@hospital.test', -156, '16:00', 'follow_up', 'completed', NULL, 'Aligner progress check', NULL, 'Teeth tracking well with the current aligners.', 'Next set of aligners given.'),
+('ibrahim.salem@example.com', 'dr.dina@hospital.test', -154, '10:00', 'treatment', 'completed', NULL, 'Fissure sealants', '16, 26, 36, 46', 'Sealants applied to the first molars.', 'Sealants intact. Review at the next check-up.'),
+('shaimaa.hegazy@example.com', 'dr.dina@hospital.test', -154, '14:00', 'follow_up', 'completed', NULL, 'Gum health review', NULL, 'Gum bleeding reduced since the scaling.', 'Healthy gums. Continue flossing daily.'),
+('rania.kandil@example.com', 'dr.hoda@hospital.test', -154, '14:30', 'treatment', 'completed', NULL, 'Root canal filling', '46', 'Canals of 46 filled with gutta-percha and a temporary filling placed.', 'Treatment complete. Crown recommended.'),
+('shaimaa.hegazy@example.com', 'dr.karim@hospital.test', -152, '15:00', 'treatment', 'completed', NULL, 'Clear aligner fitting', NULL, 'First aligners fitted and attachments placed.', 'Patient to change aligners every 2 weeks.'),
+('marwan.shehata@example.com', 'dr.amr@hospital.test', -151, '16:30', 'treatment', 'completed', NULL, 'Wisdom tooth extraction', '28', 'Surgical removal of 28 under local anaesthetic, stitches placed.', 'Uneventful extraction. Aftercare instructions given.'),
+('patient@hospital.test', 'dr.hoda@hospital.test', -150, '10:00', 'consultation', 'completed', 'Toothache, lower left', 'Endodontic assessment', '36', 'Lingering pain on 36. Periapical x-ray shows an infection at the root tip.', 'Root canal treatment advised.'),
+('yasmin.farouk@example.com', 'dr.karim@hospital.test', -150, '13:30', 'treatment', 'completed', NULL, 'Braces adjustment', NULL, 'Archwire changed and elastics replaced.', 'Good progress. Next adjustment in 4 weeks.'),
+('youssef.fawzy@example.com', 'dr.amr@hospital.test', -150, '15:00', 'treatment', 'completed', NULL, 'Dental implant placement', '46', 'Implant placed at 46 and a healing cap fitted.', 'Good primary stability. 3 months of healing before the crown.'),
+('dina.soliman@example.com', 'dr.amr@hospital.test', -149, '09:30', 'follow_up', 'completed', NULL, 'Post-extraction check', '48', 'Socket at 48 healing well. Stitches removed.', 'No further treatment needed.'),
+('reem.eldin@example.com', 'dr.karim@hospital.test', -149, '10:30', 'follow_up', 'completed', NULL, 'Aligner progress check', NULL, 'Teeth tracking well with the current aligners.', 'Next set of aligners given.'),
+('ramy.tawfik@example.com', 'dr.karim@hospital.test', -148, '16:00', 'consultation', 'completed', 'Gap between front teeth', 'Orthodontic assessment', NULL, 'Mild spacing between the upper front teeth. Patient prefers clear aligners.', 'Clear aligner plan prepared.'),
+('patient@hospital.test', 'dr.hoda@hospital.test', -140, '10:00', 'treatment', 'completed', 'Root canal, session 1 of 2', 'Root canal treatment', '36', 'Tooth 36 opened, canals cleaned and shaped, medicated dressing placed.', 'Pain relieved. Second session booked.'),
+('khaled.badawy@example.com', 'dr.karim@hospital.test', -139, '09:30', 'consultation', 'completed', 'Wants to straighten crooked teeth', 'Orthodontic assessment', NULL, 'Crowding in the upper and lower arches. Impressions and photos taken.', 'Fixed braces recommended. Treatment plan explained.'),
+('amr.morsy@example.com', 'dr.dina@hospital.test', -138, '09:30', 'treatment', 'completed', NULL, 'Composite filling', '24', 'Caries removed on 24 and a composite filling placed under local anaesthetic.', 'Filling placed. Bite checked and adjusted.'),
+('shaimaa.hegazy@example.com', 'dr.dina@hospital.test', -131, '16:30', 'consultation', 'completed', 'Routine check-up', 'Dental examination', NULL, 'Routine check-up. Moderate plaque and calculus, mild gingivitis.', 'Scaling and polishing booked. Oral hygiene advice given.'),
+('malak.shafik@example.com', 'dr.hoda@hospital.test', -131, '16:30', 'treatment', 'completed', NULL, 'Root canal treatment', '46', 'Tooth 46 opened, canals cleaned and shaped, medicated dressing placed.', 'Pain relieved. Second session booked.'),
+('fatma.ibrahim@example.com', 'dr.karim@hospital.test', -130, '09:30', 'treatment', 'completed', NULL, 'Braces adjustment', NULL, 'Archwire changed and elastics replaced.', 'Good progress. Next adjustment in 4 weeks.'),
+('nour.mostafa@example.com', 'dr.dina@hospital.test', -129, '16:00', 'treatment', 'completed', NULL, 'Fissure sealants', '16, 26, 36, 46', 'Sealants applied to the first molars.', 'Sealants intact. Review at the next check-up.'),
+('patient@hospital.test', 'dr.hoda@hospital.test', -126, '10:30', 'treatment', 'completed', 'Root canal, session 2 of 2', 'Root canal filling', '36', 'Canals of 36 filled with gutta-percha and a temporary filling placed.', 'Treatment complete. Crown recommended.'),
+('mohamed.saleh@example.com', 'dr.amr@hospital.test', -120, '13:00', 'consultation', 'completed', 'Swelling behind the lower left back teeth', 'Surgical assessment', '38', 'Impacted wisdom tooth 38 with repeated infections. Panoramic x-ray taken.', 'Surgical extraction planned.'),
+('adham.rizk@example.com', 'dr.karim@hospital.test', -120, '13:00', 'treatment', 'completed', NULL, 'Clear aligner fitting', NULL, 'First aligners fitted and attachments placed.', 'Patient to change aligners every 2 weeks.'),
+('youssef.fawzy@example.com', 'dr.amr@hospital.test', -120, '15:00', 'follow_up', 'completed', NULL, 'Implant healing check', '46', 'Implant at 46 stable, gum healthy.', 'Ready for the crown impression.'),
+('esraa.abdelhamid@example.com', 'dr.karim@hospital.test', -117, '12:00', 'consultation', 'completed', 'Wants to straighten crooked teeth', 'Orthodontic assessment', NULL, 'Crowding in the upper and lower arches. Impressions and photos taken.', 'Fixed braces recommended. Treatment plan explained.'),
+('amr.morsy@example.com', 'dr.karim@hospital.test', -112, '14:30', 'follow_up', 'completed', NULL, 'Aligner progress check', NULL, 'Teeth tracking well with the current aligners.', 'Next set of aligners given.'),
+('mohamed.saleh@example.com', 'dr.amr@hospital.test', -110, '13:00', 'treatment', 'completed', NULL, 'Wisdom tooth extraction', '38', 'Surgical removal of 38 under local anaesthetic, stitches placed.', 'Uneventful extraction. Aftercare instructions given.'),
+('reem.eldin@example.com', 'dr.dina@hospital.test', -110, '15:30', 'treatment', 'completed', NULL, 'Composite filling', '24', 'Caries removed on 24 and a composite filling placed under local anaesthetic.', 'Filling placed. Bite checked and adjusted.'),
+('aya.ragab@example.com', 'dr.karim@hospital.test', -107, '10:00', 'treatment', 'completed', NULL, 'Clear aligner fitting', NULL, 'First aligners fitted and attachments placed.', 'Patient to change aligners every 2 weeks.'),
+('heba.abdelaziz@example.com', 'dr.amr@hospital.test', -107, '11:00', 'treatment', 'completed', NULL, 'Dental implant placement', '14', 'Implant placed at 14 and a healing cap fitted.', 'Good primary stability. 3 months of healing before the crown.'),
+('khaled.badawy@example.com', 'dr.hoda@hospital.test', -105, '16:30', 'treatment', 'cancelled', 'Patient did not attend.', NULL, NULL, NULL, NULL),
+('sherif.ramadan@example.com', 'dr.amr@hospital.test', -104, '11:30', 'follow_up', 'completed', NULL, 'Post-extraction check', '48', 'Socket at 48 healing well. Stitches removed.', 'No further treatment needed.'),
+('mohamed.saleh@example.com', 'dr.amr@hospital.test', -103, '13:30', 'follow_up', 'completed', NULL, 'Post-extraction check', '38', 'Socket at 38 healing well. Stitches removed.', 'No further treatment needed.'),
+('fatma.ibrahim@example.com', 'dr.karim@hospital.test', -100, '09:30', 'treatment', 'completed', NULL, 'Braces adjustment', NULL, 'Archwire changed and elastics replaced.', 'Good progress. Next adjustment in 4 weeks.'),
+('patient@hospital.test', 'dr.hoda@hospital.test',  -96, '11:00', 'follow_up', 'completed', NULL, 'Root canal review', '36', 'Tooth 36 symptom-free. X-ray shows the infection healing.', 'Healing well. Review in 6 months.'),
+('ehab.gaber@example.com', 'dr.dina@hospital.test',  -94, '16:30', 'follow_up', 'completed', NULL, 'Filling review', '36', 'Filling on 36 checked. No sensitivity reported.', 'Satisfactory. Routine recall in 6 months.'),
+('rania.kandil@example.com', 'dr.amr@hospital.test',  -93, '12:00', 'consultation', 'completed', 'Swelling behind the back teeth', 'Surgical assessment', '18', 'Impacted wisdom tooth 18 with repeated infections. Panoramic x-ray taken.', 'Surgical extraction planned.'),
+('hesham.azmy@example.com', 'dr.hoda@hospital.test',  -93, '12:30', 'follow_up', 'completed', NULL, 'Root canal review', '21', 'Tooth 21 symptom-free. X-ray shows healing.', 'Healing well. Review in 6 months.'),
+('mariam.abdelrahman@example.com', 'dr.dina@hospital.test',  -90, '11:30', 'consultation', 'completed', 'Routine check-up', 'Dental examination and x-rays', '14, 15', 'Full examination with bitewing x-rays. Early caries found on 14 and 15.', 'Composite fillings planned.'),
+('rania.kandil@example.com', 'dr.dina@hospital.test',  -89, '15:30', 'follow_up', 'completed', NULL, 'Filling review', '14', 'Filling on 14 checked. No sensitivity reported.', 'Satisfactory. Routine recall in 6 months.'),
+('marwan.shehata@example.com', 'dr.karim@hospital.test',  -87, '09:30', 'follow_up', 'completed', NULL, 'Retainer check', NULL, 'Retainers checked for fit and wear.', 'Teeth stable. Keep wearing the retainer at night.'),
+('ramy.tawfik@example.com', 'dr.hoda@hospital.test',  -87, '10:00', 'consultation', 'completed', 'Pain when biting', 'Endodontic assessment', '15', 'Cracked tooth suspected on 15. Pulp tests done.', 'Root canal treatment planned, then a crown.'),
+('mona.elmasry@example.com', 'dr.hoda@hospital.test',  -84, '09:30', 'consultation', 'completed', 'Pain when biting', 'Endodontic assessment', '15', 'Cracked tooth suspected on 15. Pulp tests done.', 'Root canal treatment planned, then a crown.'),
+('mariam.abdelrahman@example.com', 'dr.dina@hospital.test',  -83, '11:30', 'treatment', 'completed', NULL, 'Composite filling', '14, 15', 'Caries removed on 14 and 15 and composite fillings placed under local anaesthetic.', 'Fillings placed. Bite checked and adjusted.'),
+('tarek.eissa@example.com', 'dr.hoda@hospital.test',  -81, '13:00', 'consultation', 'cancelled', 'Cancelled by the patient.', NULL, NULL, NULL, NULL),
+('nada.elsayed@example.com', 'dr.karim@hospital.test',  -81, '13:00', 'treatment', 'completed', NULL, 'Braces adjustment', NULL, 'Archwire changed and elastics replaced.', 'Good progress. Next adjustment in 4 weeks.'),
+('adham.rizk@example.com', 'dr.amr@hospital.test',  -81, '16:00', 'follow_up', 'completed', NULL, 'Implant healing check', '24', 'Implant at 24 stable, gum healthy.', 'Ready for the crown impression.'),
+('noha.shalaby@example.com', 'dr.karim@hospital.test',  -80, '09:00', 'treatment', 'completed', NULL, 'Braces adjustment', NULL, 'Archwire changed and elastics replaced.', 'Good progress. Next adjustment in 4 weeks.'),
+('reem.eldin@example.com', 'dr.amr@hospital.test',  -80, '11:00', 'consultation', 'completed', 'Swelling behind the back teeth', 'Surgical assessment', '48', 'Impacted wisdom tooth 48 with repeated infections. Panoramic x-ray taken.', 'Surgical extraction planned.'),
+('rania.kandil@example.com', 'dr.dina@hospital.test',  -70, '09:30', 'consultation', 'completed', 'Routine check-up', 'Dental examination and x-rays', '26', 'Full examination with bitewing x-rays. Early caries found on 26.', 'Composite fillings planned.'),
+('fatma.ibrahim@example.com', 'dr.karim@hospital.test',  -70, '09:30', 'treatment', 'completed', NULL, 'Braces adjustment', NULL, 'Archwire changed and elastics replaced.', 'Good progress. Next adjustment in 4 weeks.'),
+('adham.rizk@example.com', 'dr.hoda@hospital.test',  -69, '12:00', 'treatment', 'completed', NULL, 'Root canal filling', '11', 'Canals of 11 filled with gutta-percha and a temporary filling placed.', 'Treatment complete. Crown recommended.'),
+('menna.helmy@example.com', 'dr.hoda@hospital.test',  -66, '09:00', 'treatment', 'completed', NULL, 'Root canal retreatment', '15', 'Old filling removed from the canals of 15, canals cleaned and refilled.', 'Symptoms settled.'),
+('hassan.kamel@example.com', 'dr.dina@hospital.test',  -66, '12:00', 'consultation', 'completed', 'Sensitivity to cold drinks', 'Emergency examination', '25', 'Sensitivity to cold on 25. Small cavity found.', 'Filling planned.'),
+('mona.elmasry@example.com', 'dr.karim@hospital.test',  -65, '10:00', 'treatment', 'completed', NULL, 'Clear aligner fitting', NULL, 'First aligners fitted and attachments placed.', 'Patient to change aligners every 2 weeks.'),
+('laila.hamed@example.com', 'dr.karim@hospital.test',  -63, '16:30', 'treatment', 'completed', NULL, 'Braces adjustment', NULL, 'Archwire changed and elastics replaced.', 'Good progress. Next adjustment in 4 weeks.'),
+('noha.shalaby@example.com', 'dr.amr@hospital.test',  -62, '09:00', 'consultation', 'cancelled', 'Cancelled by the patient.', NULL, NULL, NULL, NULL),
+('youssef.fawzy@example.com', 'dr.amr@hospital.test',  -60, '15:00', 'treatment', 'completed', NULL, 'Implant crown fitting', '46', 'Porcelain crown screwed onto the implant at 46.', 'Crown fitted. Bite checked.'),
+('ziad.hosny@example.com', 'dr.hoda@hospital.test',  -58, '16:30', 'treatment', 'completed', NULL, 'Root canal treatment', '16', 'Tooth 16 opened, canals cleaned and shaped, medicated dressing placed.', 'Pain relieved. Second session booked.'),
+('mariam.abdelrahman@example.com', 'dr.dina@hospital.test',  -55, '11:30', 'follow_up', 'completed', NULL, 'Filling review', '14, 15', 'Fillings on 14 and 15 checked. No sensitivity reported.', 'Satisfactory. Routine recall in 6 months.'),
+('ziad.hosny@example.com', 'dr.amr@hospital.test',  -51, '15:00', 'consultation', 'completed', 'Swelling behind the back teeth', 'Surgical assessment', '38', 'Impacted wisdom tooth 38 with repeated infections. Panoramic x-ray taken.', 'Surgical extraction planned.'),
+('salma.gamal@example.com', 'dr.dina@hospital.test',  -49, '15:00', 'follow_up', 'completed', NULL, 'Gum health review', NULL, 'Gum bleeding reduced since the scaling.', 'Healthy gums. Continue flossing daily.'),
+('waleed.saad@example.com', 'dr.dina@hospital.test',  -48, '16:00', 'treatment', 'completed', NULL, 'Composite filling', '15', 'Caries removed on 15 and a composite filling placed under local anaesthetic.', 'Filling placed. Bite checked and adjusted.'),
+('sara.naguib@example.com', 'dr.dina@hospital.test',  -47, '10:30', 'treatment', 'cancelled', 'Cancelled by the patient (rebooked later).', NULL, NULL, NULL, NULL),
+('omar.nabil@example.com', 'dr.hoda@hospital.test',  -45, '12:30', 'consultation', 'completed', 'Discoloured front tooth', 'Endodontic assessment', '11', 'Darkened front tooth 11 after an old injury. Pulp tests negative.', 'Root canal treatment advised.'),
+('waleed.saad@example.com', 'dr.dina@hospital.test',  -45, '13:30', 'treatment', 'completed', NULL, 'Tooth whitening', NULL, 'In-office whitening, two cycles.', 'Shade improved from A3 to A1. Mild sensitivity expected for a few days.'),
+('noha.shalaby@example.com', 'dr.amr@hospital.test',  -42, '12:00', 'consultation', 'completed', 'Wants to replace a missing tooth', 'Implant assessment', '24', 'Missing tooth 24. CBCT scan shows enough bone.', 'Implant placement planned.'),
+('fatma.ibrahim@example.com', 'dr.karim@hospital.test',  -40, '09:30', 'treatment', 'completed', NULL, 'Braces adjustment', NULL, 'Archwire changed and elastics replaced.', 'Good progress. Next adjustment in 4 weeks.'),
+('nour.mostafa@example.com', 'dr.hoda@hospital.test',  -40, '10:30', 'treatment', 'completed', NULL, 'Root canal treatment', '26', 'Tooth 26 opened, canals cleaned and shaped, medicated dressing placed.', 'Pain relieved. Second session booked.'),
+('omar.nabil@example.com', 'dr.hoda@hospital.test',  -38, '12:30', 'treatment', 'completed', NULL, 'Root canal treatment', '11', 'Tooth 11 opened, canal cleaned, shaped and filled in one session.', 'Treatment complete. Internal whitening offered.'),
+('dina.soliman@example.com', 'dr.hoda@hospital.test',  -38, '15:30', 'consultation', 'completed', 'Pain when biting', 'Endodontic assessment', '15', 'Cracked tooth suspected on 15. Pulp tests done.', 'Root canal treatment planned, then a crown.'),
+('habiba.wahba@example.com', 'dr.dina@hospital.test',  -34, '10:30', 'treatment', 'cancelled', 'Cancelled by the clinic (doctor unavailable).', NULL, NULL, NULL, NULL),
+('hesham.azmy@example.com', 'dr.amr@hospital.test',  -33, '15:00', 'treatment', 'completed', NULL, 'Wisdom tooth extraction', '28', 'Surgical removal of 28 under local anaesthetic, stitches placed.', 'Uneventful extraction. Aftercare instructions given.'),
+('mahmoud.fathy@example.com', 'dr.dina@hospital.test',  -33, '15:00', 'consultation', 'completed', 'Routine check-up', 'Dental examination and x-rays', '46', 'Full examination with bitewing x-rays. Early caries found on 46.', 'Composite fillings planned.'),
+('menna.helmy@example.com', 'dr.hoda@hospital.test',  -28, '11:00', 'consultation', 'cancelled', 'Cancelled by the patient (rebooked later).', NULL, NULL, NULL, NULL),
+('nourhan.fekry@example.com', 'dr.amr@hospital.test',  -28, '16:30', 'consultation', 'completed', 'Swelling behind the back teeth', 'Surgical assessment', '48', 'Impacted wisdom tooth 48 with repeated infections. Panoramic x-ray taken.', 'Surgical extraction planned.'),
+('ibrahim.salem@example.com', 'dr.dina@hospital.test',  -25, '09:30', 'treatment', 'completed', NULL, 'Composite filling', '36', 'Caries removed on 36 and a composite filling placed under local anaesthetic.', 'Filling placed. Bite checked and adjusted.'),
+('laila.hamed@example.com', 'dr.dina@hospital.test',  -24, '10:00', 'consultation', 'completed', 'Routine check-up', 'Dental examination and x-rays', '24', 'Full examination with bitewing x-rays. Early caries found on 24.', 'Composite fillings planned.'),
+('mostafa.zaki@example.com', 'dr.dina@hospital.test',  -23, '15:00', 'follow_up', 'completed', NULL, 'Gum health review', NULL, 'Gum bleeding reduced since the scaling.', 'Healthy gums. Continue flossing daily.'),
+('hana.lotfy@example.com', 'dr.dina@hospital.test',  -20, '14:00', 'consultation', 'completed', 'Bleeding gums when brushing', 'Dental examination', NULL, 'Routine check-up. Moderate plaque and calculus, mild gingivitis.', 'Scaling and polishing booked. Oral hygiene advice given.'),
+('habiba.wahba@example.com', 'dr.dina@hospital.test',  -18, '12:00', 'follow_up', 'completed', NULL, 'Gum health review', NULL, 'Gum bleeding reduced since the scaling.', 'Healthy gums. Continue flossing daily.'),
+('hana.lotfy@example.com', 'dr.dina@hospital.test',  -13, '14:00', 'treatment', 'completed', NULL, 'Scaling and polishing', NULL, 'Scaling above and below the gum line, then polishing.', 'Gums healthier.'),
+('habiba.wahba@example.com', 'dr.dina@hospital.test',  -12, '16:30', 'follow_up', 'completed', NULL, 'Gum health review', NULL, 'Gum bleeding reduced since the scaling.', 'Healthy gums. Continue flossing daily.'),
+('aya.ragab@example.com', 'dr.dina@hospital.test',   -7, '09:30', 'consultation', 'completed', 'Routine check-up', 'Dental examination and x-rays', '26', 'Full examination with bitewing x-rays. Early caries found on 26.', 'Composite fillings planned.'),
+('hana.lotfy@example.com', 'dr.dina@hospital.test',   -6, '14:00', 'follow_up', 'cancelled', 'Cancelled by the patient (travelling).', NULL, NULL, NULL, NULL),
+('ali.mansour@example.com', 'dr.karim@hospital.test',   -2, '16:30', 'follow_up', 'completed', NULL, 'Aligner progress check', NULL, 'Teeth tracking well with the current aligners.', 'Next set of aligners given.'),
+('karim.shawky@example.com', 'dr.hoda@hospital.test',    1, '15:00', 'follow_up', 'booked', 'Root canal review', NULL, NULL, NULL, NULL),
+('mahmoud.fathy@example.com', 'dr.dina@hospital.test',    3, '13:30', 'follow_up', 'booked', 'Gum health review', NULL, NULL, NULL, NULL),
+('omar.nabil@example.com', 'dr.hoda@hospital.test',    5, '12:30', 'follow_up', 'booked', 'Root canal review', NULL, NULL, NULL, NULL),
+('patient@hospital.test', 'dr.dina@hospital.test',    6, '12:00', 'consultation', 'booked', 'Routine check-up and cleaning', NULL, NULL, NULL, NULL),
+('yasmin.farouk@example.com', 'dr.dina@hospital.test',    7, '15:30', 'treatment', 'booked', 'Tooth whitening', NULL, NULL, NULL, NULL),
+('ibrahim.salem@example.com', 'dr.dina@hospital.test',    9, '10:30', 'treatment', 'booked', 'Fissure sealants', NULL, NULL, NULL, NULL),
+('fatma.ibrahim@example.com', 'dr.karim@hospital.test',   10, '09:30', 'treatment', 'booked', 'Braces adjustment', NULL, NULL, NULL, NULL),
+('ehab.gaber@example.com', 'dr.amr@hospital.test',   10, '12:30', 'treatment', 'booked', 'Wisdom tooth extraction', NULL, NULL, NULL, NULL),
+('yasmin.farouk@example.com', 'dr.amr@hospital.test',   11, '10:30', 'treatment', 'booked', 'Simple extraction', NULL, NULL, NULL, NULL),
+('malak.shafik@example.com', 'dr.dina@hospital.test',   11, '13:00', 'consultation', 'booked', 'Routine check-up', NULL, NULL, NULL, NULL),
+('youssef.fawzy@example.com', 'dr.amr@hospital.test',   12, '15:00', 'follow_up', 'booked', 'One-year implant check', NULL, NULL, NULL, NULL),
+('sherif.ramadan@example.com', 'dr.dina@hospital.test',   12, '15:00', 'follow_up', 'booked', 'Gum health review', NULL, NULL, NULL, NULL),
+('noha.shalaby@example.com', 'dr.amr@hospital.test',   14, '12:30', 'treatment', 'booked', 'Simple extraction', NULL, NULL, NULL, NULL),
+('esraa.abdelhamid@example.com', 'dr.amr@hospital.test',   14, '13:00', 'treatment', 'booked', 'Dental implant placement', NULL, NULL, NULL, NULL),
+('dalia.metwally@example.com', 'dr.karim@hospital.test',   15, '14:00', 'consultation', 'booked', 'Wants to straighten crooked teeth', NULL, NULL, NULL, NULL),
+('jana.elkady@example.com', 'dr.amr@hospital.test',   16, '15:00', 'follow_up', 'booked', 'Implant healing check', NULL, NULL, NULL, NULL),
+('jana.elkady@example.com', 'dr.amr@hospital.test',   18, '09:00', 'consultation', 'booked', 'Wants to replace a missing tooth', NULL, NULL, NULL, NULL),
+('dina.soliman@example.com', 'dr.dina@hospital.test',   18, '09:00', 'treatment', 'booked', 'Scaling and polishing', NULL, NULL, NULL, NULL),
+('sara.naguib@example.com', 'dr.amr@hospital.test',   19, '13:30', 'follow_up', 'booked', 'Post-extraction check', NULL, NULL, NULL, NULL),
+('hassan.kamel@example.com', 'dr.karim@hospital.test',   20, '14:30', 'treatment', 'booked', 'Clear aligner fitting', NULL, NULL, NULL, NULL);
+
+-- CURRENT_DATE + day_offset is a date; adding the TIME gives the appointment's
+-- date and time. created_at is set 10 days before the appointment (but never
+-- in the future) so the data looks like it was booked in advance.
+INSERT INTO appointments (patient_id, doctor_id, visit_datetime, appointment_type, status, notes, created_at)
+SELECT p.id, d.id, (CURRENT_DATE + s.day_offset) + s.start_time, s.appointment_type, s.status, s.notes,
+       LEAST(now(), (CURRENT_DATE + s.day_offset) + s.start_time - INTERVAL '10 days')
+FROM seed_appointments s
+JOIN patients p ON p.email = s.patient_email
+JOIN doctors  d ON d.email = s.doctor_email
+ORDER BY s.day_offset, s.start_time;
+
+-- One visit per completed appointment. A patient never has two appointments
+-- at the same time, so patient + date and time finds the right appointment.
+INSERT INTO visits (patient_id, doctor_id, appointment_id, visit_date, stage, procedure, teeth, notes, outcome, created_at)
+SELECT a.patient_id, a.doctor_id, a.id, a.visit_datetime, a.appointment_type,
+       s.procedure, s.teeth, s.visit_notes, s.outcome, a.visit_datetime
+FROM seed_appointments s
+JOIN patients p     ON p.email = s.patient_email
+JOIN appointments a ON a.patient_id = p.id
+                   AND a.visit_datetime = (CURRENT_DATE + s.day_offset) + s.start_time
+WHERE s.status = 'completed'
+ORDER BY a.visit_datetime;
+
+DROP TABLE seed_appointments;
+
+INSERT INTO contact_messages (full_name, email, phone, subject, message, created_at, is_handled) VALUES
+('Laila Mansour',   'laila.mansour@example.com', '+20 10 4444 1201', 'Price of teeth whitening',
+    'Hello, how much does in-office whitening cost, and how long does a session take?', now() - INTERVAL '12 days', true),
+('Sherif Adel',     'sherif.adel@example.com',   NULL,               'Do you treat children?',
+    'My son is 7 and has a painful tooth. Does one of your dentists see children?', now() - INTERVAL '9 days', true),
+('Mona Kamal',      'mona.kamal@example.com',    '+20 12 4444 1203', 'Clear aligners',
+    'I would like to know if clear aligners are an option for me instead of metal braces.', now() - INTERVAL '4 days', false),
+('Hossam Ibrahim',  'hossam.ibrahim@example.com','+20 11 4444 1204', 'Opening hours on Saturday',
+    'Is the clinic open on Saturday afternoons?', now() - INTERVAL '2 days', false),
+('Nadia Farid',     'nadia.farid@example.com',   NULL,               'Insurance',
+    'Do you accept AXA medical insurance for implants?', now() - INTERVAL '5 hours', false);

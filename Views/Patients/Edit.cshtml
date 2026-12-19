@@ -9,7 +9,7 @@
 </div>
 
 <form asp-action="Delete" asp-route-id="@ViewContext.RouteData.Values["id"]" method="post">
-    <button type="submit" class="btn btn-danger" onclick="return confirm('Delete this patient? This cannot be undone.')">Delete</button>
+    <button type="submit" class="btn btn-danger" onclick="return confirm('Delete this patient and all their appointments, visits and files? This cannot be undone.')">Delete</button>
 </form>
 
 <div class="card">

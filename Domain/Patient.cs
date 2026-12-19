@@ -18,6 +18,15 @@ public class Patient
     // The file itself lives in wwwroot/uploads/patients/.
     public string? PhotoPath { get; set; }
 
+    // The patient's own login account, or null if they never signed up.
+    public int? UserId { get; set; }
+    public User? User { get; set; }
+
     // Filled in by the database (DEFAULT now()). Always UTC.
     public DateTime CreatedAt { get; set; }
+
+    // Everything that belongs to the patient. The database deletes these with the patient (CASCADE).
+    public List<Appointment> Appointments { get; set; } = [];
+    public List<Visit> Visits { get; set; } = [];
+    public List<PatientFile> Files { get; set; } = [];
 }

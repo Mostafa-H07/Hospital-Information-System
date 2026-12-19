@@ -46,7 +46,7 @@
                                 <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="inline-form">
                                     <input type="hidden" name="page" value="@Model.Page" />
                                     <button type="submit" class="btn btn-danger"
-                                            onclick="return confirm('Delete this patient? This cannot be undone.')">Delete</button>
+                                            onclick="return confirm('Delete this patient and all their appointments, visits and files? This cannot be undone.')">Delete</button>
                                 </form>
                             </td>
                         </tr>
