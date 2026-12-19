@@ -18,6 +18,20 @@
 </div>
 
 <div class="card">
+    @* A GET form, so the choice ends up in the URL: /Patients?pageSize=20. It has no "page"
+       field, so changing the size always goes back to page 1. The onchange submits the form
+       straight away; the Show button does the same when JavaScript is off. *@
+    <form asp-action="Index" method="get" class="toolbar">
+        <label for="pageSize">Patients per page</label>
+        <select id="pageSize" name="pageSize" onchange="this.form.submit()">
+            @foreach (var size in PatientListViewModel.AllowedPageSizes)
+            {
+                <option value="@size" selected="@(size == Model.PageSize)">@size</option>
+            }
+        </select>
+        <button type="submit" class="btn">Show</button>
+    </form>
+
     @if (Model.TotalCount == 0)
     {
         <p>No patients yet.</p>
@@ -57,6 +71,7 @@
                                     @* A POST form, never a GET link: a link could be followed by a crawler or prefetch and delete data. *@
                                     <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="inline-form">
                                         <input type="hidden" name="page" value="@Model.Page" />
+                                        <input type="hidden" name="pageSize" value="@Model.PageSize" />
                                         <button type="submit" class="btn btn-danger"
                                                 onclick="return confirm('Delete this patient and all their appointments, visits and files? This cannot be undone.')">Delete</button>
                                     </form>
@@ -71,12 +86,12 @@
         <div class="pagination">
             @if (Model.Page > 1)
             {
-                <a class="btn" asp-action="Index" asp-route-page="@(Model.Page - 1)">Previous</a>
+                <a class="btn" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-pageSize="@Model.PageSize">Previous</a>
             }
             <span>Page @Model.Page of @Model.TotalPages</span>
             @if (Model.Page < Model.TotalPages)
             {
-                <a class="btn" asp-action="Index" asp-route-page="@(Model.Page + 1)">Next</a>
+                <a class="btn" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-pageSize="@Model.PageSize">Next</a>
             }
         </div>
     }
