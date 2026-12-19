@@ -1,0 +1,126 @@
+@model AppointmentListViewModel
+@{
+    ViewData["Title"] = User.IsInRole("doctor") ? "My appointments" : "Appointments";
+    var canManage = User.IsInRole("admin") || User.IsInRole("staff");
+    var now = DateTime.UtcNow;
+    // Where Cancel should come back to: this exact page, with its filters.
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+
+<div class="page-header">
+    <h1>@ViewData["Title"]</h1>
+    @if (canManage)
+    {
+        <a class="btn btn-primary" asp-action="Create">+ Book appointment</a>
+    }
+</div>
+
+<div class="card">
+    @* A GET form: the filters end up in the URL, so a filtered list can be bookmarked or refreshed.
+       It has no "page" field, so changing a filter goes back to page 1. *@
+    <form asp-action="Index" method="get" class="toolbar">
+        <label for="from">From</label>
+        <input id="from" name="from" type="date" value="@Model.From?.ToString("yyyy-MM-dd")" />
+        <label for="to">To</label>
+        <input id="to" name="to" type="date" value="@Model.To?.ToString("yyyy-MM-dd")" />
+        @if (Model.ShowDoctorFilter)
+        {
+            <label for="doctorId">Doctor</label>
+            <select id="doctorId" name="doctorId">
+                <option value="">All</option>
+                @foreach (var d in Model.Doctors)
+                {
+                    <option value="@d.Id" selected="@(d.Id == Model.DoctorId)">@d.FullName</option>
+                }
+            </select>
+        }
+        <label for="status">Status</label>
+        <select id="status" name="status">
+            <option value="">All</option>
+            @foreach (var s in AppointmentListViewModel.Statuses)
+            {
+                <option value="@s" selected="@(s == Model.Status)">@s</option>
+            }
+        </select>
+        <label for="type">Type</label>
+        <select id="type" name="type">
+            <option value="">All</option>
+            @foreach (var t in AppointmentInput.Types)
+            {
+                <option value="@t" selected="@(t == Model.Type)">@t.Replace('_', '-')</option>
+            }
+        </select>
+        <label for="pageSize">Per page</label>
+        <select id="pageSize" name="pageSize" onchange="this.form.submit()">
+            @foreach (var size in PatientListViewModel.AllowedPageSizes)
+            {
+                <option value="@size" selected="@(size == Model.PageSize)">@size</option>
+            }
+        </select>
+        <button type="submit" class="btn">Filter</button>
+        <a class="btn btn-link" asp-action="Index">From today</a>
+    </form>
+
+    @if (Model.TotalCount == 0)
+    {
+        <p>No appointments match these filters.</p>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Date and time</th>
+                        <th>Patient</th>
+                        <th>Doctor</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in Model.Appointments)
+                    {
+                        var isBooked = a.Status == "booked";
+                        <tr>
+                            <td>@a.VisitDatetime.ToLocalTime().ToString("ddd yyyy-MM-dd HH:mm")</td>
+                            <td><a asp-controller="Patients" asp-action="Details" asp-route-id="@a.PatientId">@a.Patient.FullName</a></td>
+                            <td>@a.Doctor.FullName</td>
+                            <td>@a.AppointmentType.Replace('_', '-')</td>
+                            <td>@a.Status</td>
+                            <td>
+                                @* The list only shows a doctor their own appointments, so they may complete any row here. *@
+                                @if (isBooked && a.VisitDatetime <= now)
+                                {
+                                    <a class="btn btn-link" asp-action="Complete" asp-route-id="@a.Id">Complete</a>
+                                }
+                                @if (isBooked && canManage)
+                                {
+                                    <a class="btn btn-link" asp-action="Reschedule" asp-route-id="@a.Id">Reschedule</a>
+                                    <form asp-action="Cancel" asp-route-id="@a.Id" method="post" class="inline-form">
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button type="submit" class="btn btn-danger"
+                                                onclick="return confirm('Cancel this appointment?')">Cancel</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination">
+            @if (Model.Page > 1)
+            {
+                <a class="btn" asp-action="Index" asp-all-route-data="@Model.RouteValues(Model.Page - 1)">Previous</a>
+            }
+            <span>Page @Model.Page of @Model.TotalPages (@Model.TotalCount appointments)</span>
+            @if (Model.Page < Model.TotalPages)
+            {
+                <a class="btn" asp-action="Index" asp-all-route-data="@Model.RouteValues(Model.Page + 1)">Next</a>
+            }
+        </div>
+    }
+</div>

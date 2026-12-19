@@ -1,6 +1,18 @@
-@* Shows the one-time message a POST action set before redirecting,
-   e.g. TempData["Status"] = "Patient registered."; It disappears on the next request. *@
+@* Shows the one-time messages an action set before redirecting. They disappear on the next request.
+     TempData["Status"] = "Patient registered.";                 green "it worked" message
+     TempData["NextStepUrl"] / ["NextStepText"]                  an optional link after it (e.g. "Book follow-up")
+     TempData["Error"] = "Only booked appointments can ...";      red message *@
 @if (TempData["Status"] is string status)
 {
-    <p class="status" role="status">@status</p>
+    <p class="status" role="status">
+        @status
+        @if (TempData["NextStepUrl"] is string nextUrl && TempData["NextStepText"] is string nextText)
+        {
+            <a class="btn btn-primary" href="@nextUrl">@nextText</a>
+        }
+    </p>
+}
+@if (TempData["Error"] is string error)
+{
+    <p class="validation-summary" role="alert">@error</p>
 }

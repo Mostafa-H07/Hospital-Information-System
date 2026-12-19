@@ -1,0 +1,51 @@
+@model CompleteAppointmentInput
+@{
+    ViewData["Title"] = "Complete appointment";
+    var a = Model.Appointment;
+}
+
+<div class="page-header">
+    <h1>Complete appointment</h1>
+    <a class="btn btn-link" asp-action="Index">Back to appointments</a>
+</div>
+
+<div class="card">
+    <p>
+        <strong>@a.Patient.FullName</strong> with @a.Doctor.FullName on @a.VisitDatetime.ToLocalTime().ToString("ddd yyyy-MM-dd HH:mm").
+        Stage: <strong>@a.AppointmentType.Replace('_', '-')</strong>.
+        @if (a.Notes != null)
+        {
+            <br /><text>Reason: @a.Notes</text>
+        }
+    </p>
+
+    @* Saving marks the appointment completed and records this visit, in one transaction. *@
+    <form asp-action="Complete" asp-route-id="@a.Id" method="post">
+        <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="Procedure"></label>
+                <input asp-for="Procedure" placeholder="e.g. Root canal treatment" />
+                <span asp-validation-for="Procedure" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Teeth"></label>
+                <input asp-for="Teeth" placeholder="e.g. 36" />
+                <span asp-validation-for="Teeth" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Notes"></label>
+                <textarea asp-for="Notes" rows="4"></textarea>
+                <span asp-validation-for="Notes" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Outcome"></label>
+                <textarea asp-for="Outcome" rows="4"></textarea>
+                <span asp-validation-for="Outcome" class="field-error"></span>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Record visit and complete</button>
+    </form>
+</div>

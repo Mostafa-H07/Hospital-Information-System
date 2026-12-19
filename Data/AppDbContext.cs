@@ -15,6 +15,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public const string PatientsEmailUnique = "patients_email_key";
     public const string DoctorsEmailUnique = "doctors_email_key";
 
+    // The partial unique indexes that prevent double booking (schema.sql), and the
+    // UNIQUE on visits.appointment_id (one visit per appointment).
+    public const string DoctorSlotUnique = "ux_appointments_doctor_slot";
+    public const string PatientSlotUnique = "ux_appointments_patient_slot";
+    public const string VisitsAppointmentUnique = "visits_appointment_id_key";
+
     public DbSet<User> Users => Set<User>();
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<Department> Departments => Set<Department>();

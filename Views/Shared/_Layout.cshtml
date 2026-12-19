@@ -15,9 +15,17 @@
             {
                 @* Only the links the current role may open (the controllers check again with [Authorize]). *@
                 <nav class="site-nav">
+                    @if (User.IsInRole("doctor"))
+                    {
+                        <a asp-controller="Appointments" asp-action="Index">My appointments</a>
+                    }
                     @if (User.IsInRole("admin") || User.IsInRole("staff") || User.IsInRole("doctor"))
                     {
                         <a asp-controller="Patients" asp-action="Index">Patients</a>
+                    }
+                    @if (User.IsInRole("admin") || User.IsInRole("staff"))
+                    {
+                        <a asp-controller="Appointments" asp-action="Index">Appointments</a>
                     }
                     @if (User.IsInRole("admin"))
                     {

@@ -212,7 +212,10 @@ public class AccountController : Controller
         {
             return RedirectToAction("Index", "MyProfile");
         }
-        // admin, staff and doctor (step 2 gives doctors their own appointments page).
-        return RedirectToAction("Index", "Patients");
+        if (role == "doctor")
+        {
+            return RedirectToAction("Index", "Appointments"); // their own appointments, from today
+        }
+        return RedirectToAction("Index", "Patients"); // admin and staff
     }
 }

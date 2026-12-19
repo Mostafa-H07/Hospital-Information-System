@@ -1,0 +1,56 @@
+@model AppointmentInput
+@{
+    ViewData["Title"] = "Book appointment";
+}
+
+<div class="page-header">
+    <h1>Book appointment</h1>
+    <a class="btn btn-link" asp-action="Index">Back to appointments</a>
+</div>
+
+<div class="card">
+    <form asp-action="Create" method="post">
+        <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="PatientId"></label>
+                <select asp-for="PatientId" asp-items="@(new SelectList(Model.Patients, "Id", "FullName"))">
+                    <option value="">Choose a patient</option>
+                </select>
+                <span asp-validation-for="PatientId" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="DoctorId"></label>
+                <select asp-for="DoctorId" asp-items="@(Model.Doctors.Select(d => new SelectListItem($"{d.FullName} ({d.Specialty})", d.Id.ToString())))">
+                    <option value="">Choose a doctor</option>
+                </select>
+                <span asp-validation-for="DoctorId" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Date"></label>
+                <input asp-for="Date" />
+                <span asp-validation-for="Date" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Time"></label>
+                <select asp-for="Time" asp-items="@(AppointmentInput.TimeSlots.Select(t => new SelectListItem(t, t)))">
+                    <option value="">Choose a time</option>
+                </select>
+                <span asp-validation-for="Time" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="AppointmentType"></label>
+                <select asp-for="AppointmentType" asp-items="@(AppointmentInput.Types.Select(t => new SelectListItem(t.Replace('_', '-'), t)))"></select>
+                <span asp-validation-for="AppointmentType" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Notes"></label>
+                <textarea asp-for="Notes" rows="3"></textarea>
+                <span asp-validation-for="Notes" class="field-error"></span>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Book appointment</button>
+    </form>
+</div>

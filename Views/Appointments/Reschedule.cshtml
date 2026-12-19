@@ -1,0 +1,39 @@
+@model RescheduleInput
+@{
+    ViewData["Title"] = "Reschedule appointment";
+    var a = Model.Appointment;
+}
+
+<div class="page-header">
+    <h1>Reschedule appointment</h1>
+    <a class="btn btn-link" asp-controller="Patients" asp-action="Details" asp-route-id="@a.PatientId">Back to patient</a>
+</div>
+
+<div class="card">
+    <p>
+        <strong>@a.Patient.FullName</strong> with @a.Doctor.FullName,
+        @a.AppointmentType.Replace('_', '-'), currently on @a.VisitDatetime.ToLocalTime().ToString("ddd yyyy-MM-dd HH:mm").
+    </p>
+    <p>Only the date and time can change. To see another doctor, cancel this appointment and book a new one.</p>
+
+    <form asp-action="Reschedule" asp-route-id="@a.Id" method="post">
+        <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="Date"></label>
+                <input asp-for="Date" />
+                <span asp-validation-for="Date" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Time"></label>
+                <select asp-for="Time" asp-items="@(AppointmentInput.TimeSlots.Select(t => new SelectListItem(t, t)))">
+                    <option value="">Choose a time</option>
+                </select>
+                <span asp-validation-for="Time" class="field-error"></span>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Save new time</button>
+    </form>
+</div>

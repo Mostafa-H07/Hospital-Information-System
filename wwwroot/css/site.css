@@ -276,11 +276,13 @@ textarea:focus-visible {
 
 .toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
     margin-bottom: var(--space);
 }
 
+.toolbar input,
 .toolbar select {
     font: inherit;
     padding: 0.4rem 0.5rem;
