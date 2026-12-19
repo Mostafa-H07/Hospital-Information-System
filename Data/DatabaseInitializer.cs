@@ -1,3 +1,4 @@
+using HospitalInformationSystem.Calendar;
 using HospitalInformationSystem.Domain;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,8 @@ public static class DatabaseInitializer
 {
     private static readonly string[] ScriptFiles = ["schema.sql", "seed.sql"];
 
-    public static async Task<bool> InitializeAsync(AppDbContext db, IWebHostEnvironment env, ILogger logger, bool resetDatabase)
+    public static async Task<bool> InitializeAsync(AppDbContext db, IWebHostEnvironment env, ILogger logger,
+        GoogleCalendarSync calendar, bool resetDatabase)
     {
         var connectionString = db.Database.GetConnectionString()!;
 

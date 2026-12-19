@@ -1,3 +1,4 @@
+using HospitalInformationSystem.Calendar;
 using HospitalInformationSystem.Data;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -19,6 +20,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("HospitalDb"))
            .UseSnakeCaseNamingConvention());
 
+// One-way Google Calendar sync (see Calendar/GoogleCalendarSync.cs). A singleton: it holds the
+// logged-in Google client for the whole app. Switched off by GoogleCalendar:Enabled = false or a missing key file.
+builder.Services.AddSingleton<GoogleCalendarSync>();
+
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -38,10 +43,12 @@ var app = builder.Build();
 // We also accept --reset-db when it reaches args without the "--" separator.
 var resetDatabase = args.Any(a => string.Equals(a, "--reset-db", StringComparison.OrdinalIgnoreCase));
 bool databaseReady;
+// Creating the calendar sync here logs, at startup, whether sync is on or off.
+var calendar = app.Services.GetRequiredService<GoogleCalendarSync>();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    databaseReady = await DatabaseInitializer.InitializeAsync(db, app.Environment, app.Logger, resetDatabase);
+    databaseReady = await DatabaseInitializer.InitializeAsync(db, app.Environment, app.Logger, calendar, resetDatabase);
 }
 if (!databaseReady)
 {

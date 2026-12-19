@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using HospitalInformationSystem.Calendar;
 using HospitalInformationSystem.Data;
 using HospitalInformationSystem.Domain;
 using HospitalInformationSystem.Models;
@@ -15,14 +16,20 @@ namespace HospitalInformationSystem.Controllers;
 // Times: the database stores timestamptz (UTC in C#). The clinic works in local time
 // (Africa/Cairo on our machines), so forms and pages use local time and we convert with
 // ToUniversalTime() / ToLocalTime().
+//
+// Google Calendar (one-way, step 4): booking creates an event in the doctor's calendar,
+// rescheduling moves it, cancelling deletes it. Always the database FIRST, the calendar second:
+// if Google fails, the change is still saved and the user sees a yellow warning instead.
 [Authorize(Roles = "admin,staff,doctor")]
 public class AppointmentsController : Controller
 {
     private readonly AppDbContext _db;
+    private readonly GoogleCalendarSync _calendar;
 
-    public AppointmentsController(AppDbContext db)
+    public AppointmentsController(AppDbContext db, GoogleCalendarSync calendar)
     {
         _db = db;
+        _calendar = calendar;
     }
 
     // GET /Appointments?from=2026-12-01&to=2026-12-31&doctor=Dina&status=booked&type=treatment&page=1&pageSize=10
@@ -101,6 +108,7 @@ public class AppointmentsController : Controller
             TotalPages = totalPages,
             TotalCount = totalCount,
             ShowDoctorFilter = !isDoctor,
+            CalendarEnabled = _calendar.IsEnabled,
             Doctors = isDoctor ? [] : await _db.Doctors.OrderBy(d => d.FullName).ToListAsync(cancellationToken),
         });
     }
@@ -202,8 +210,16 @@ public class AppointmentsController : Controller
         }
 
         // STEP 4: calendar sync (create / update / delete event)   -> create the event for this booking
-
-        TempData["Status"] = $"Appointment booked for {appointment.VisitDatetime.ToLocalTime():ddd d MMM yyyy, HH:mm}.";
+        // The booking is saved; now mirror it in the doctor's calendar.
+        var when = appointment.VisitDatetime.ToLocalTime().ToString("ddd d MMM yyyy, HH:mm");
+        if (await CreateCalendarEventAsync(appointment, doctor, patient!))
+        {
+            TempData["Status"] = $"Appointment booked for {when}.";
+        }
+        else
+        {
+            TempData["Warning"] = $"Appointment booked for {when}, but the doctor's Google Calendar couldn't be updated.";
+        }
         return RedirectToAction("Details", "Patients", new { id = appointment.PatientId });
     }
 
@@ -275,8 +291,27 @@ public class AppointmentsController : Controller
         }
 
         // STEP 4: calendar sync (create / update / delete event)   -> update the event's time
+        // Move the existing event. If there is none (an earlier sync failed), create it now.
+        bool synced;
+        if (appointment.GoogleEventId == null)
+        {
+            synced = await CreateCalendarEventAsync(appointment, appointment.Doctor, appointment.Patient);
+        }
+        else
+        {
+            synced = !_calendar.IsEnabled || appointment.Doctor.CalendarId == null
+                || await _calendar.UpdateEventAsync(appointment.Doctor.CalendarId, appointment.GoogleEventId, appointment.VisitDatetime);
+        }
 
-        TempData["Status"] = $"Appointment moved to {appointment.VisitDatetime.ToLocalTime():ddd d MMM yyyy, HH:mm}.";
+        var when = appointment.VisitDatetime.ToLocalTime().ToString("ddd d MMM yyyy, HH:mm");
+        if (synced)
+        {
+            TempData["Status"] = $"Appointment moved to {when}.";
+        }
+        else
+        {
+            TempData["Warning"] = $"Appointment moved to {when}, but the doctor's Google Calendar couldn't be updated.";
+        }
         return RedirectToAction("Details", "Patients", new { id = appointment.PatientId });
     }
 
@@ -288,7 +323,7 @@ public class AppointmentsController : Controller
     [Authorize(Roles = "admin,staff")]
     public async Task<IActionResult> Cancel(int id, string? returnUrl, CancellationToken cancellationToken)
     {
-        var appointment = await _db.Appointments.FindAsync([id], cancellationToken);
+        var appointment = await LoadAppointmentAsync(id, cancellationToken);
         if (appointment == null)
         {
             return NotFound();
@@ -304,8 +339,29 @@ public class AppointmentsController : Controller
             await _db.SaveChangesAsync(cancellationToken);
 
             // STEP 4: calendar sync (create / update / delete event)   -> delete the event
+            // The cancellation is saved; now remove the event. Only when Google confirms it is gone
+            // do we clear google_event_id, so a failed delete can still be retried later.
+            var synced = true;
+            if (_calendar.IsEnabled && appointment.GoogleEventId != null && appointment.Doctor.CalendarId != null)
+            {
+                synced = await _calendar.DeleteEventAsync(appointment.Doctor.CalendarId, appointment.GoogleEventId);
+                if (synced)
+                {
+                    appointment.GoogleEventId = null;
+                    // CancellationToken.None: the event is already gone in Google, so this must be saved
+                    // even if the user has closed the page in the meantime.
+                    await _db.SaveChangesAsync(CancellationToken.None);
+                }
+            }
 
-            TempData["Status"] = "Appointment cancelled.";
+            if (synced)
+            {
+                TempData["Status"] = "Appointment cancelled.";
+            }
+            else
+            {
+                TempData["Warning"] = "Appointment cancelled, but the doctor's Google Calendar couldn't be updated.";
+            }
         }
 
         // Only follow returnUrl if it points inside this site.
@@ -365,6 +421,10 @@ public class AppointmentsController : Controller
             return View(input);
         }
 
+        // Google Calendar: completing leaves the event alone. The appointment did happen at that
+        // time, so the event stays as a record, and the requirement only covers booking,
+        // rescheduling and cancelling.
+        //
         // Two changes that belong together: the appointment becomes "completed" AND its visit
         // record is inserted. They must happen together or not at all: a completed appointment
         // without a visit (or a visit for an appointment that still says "booked") would be
@@ -418,6 +478,63 @@ public class AppointmentsController : Controller
         }
 
         return RedirectToAction("Details", "Patients", new { id = appointment.PatientId });
+    }
+
+    // POST /Appointments/SyncCalendar/5   (form field "returnUrl" = the page to go back to)
+    // Retries creating the Google event of a booked, future appointment that has none because an
+    // earlier sync failed (the list shows "Not in calendar" and this button on such rows).
+    [HttpPost]
+    [Authorize(Roles = "admin,staff")]
+    public async Task<IActionResult> SyncCalendar(int id, string? returnUrl, CancellationToken cancellationToken)
+    {
+        var appointment = await LoadAppointmentAsync(id, cancellationToken);
+        if (appointment == null)
+        {
+            return NotFound();
+        }
+
+        if (!AppointmentListViewModel.IsMissingFromCalendar(appointment, _calendar.IsEnabled))
+        {
+            TempData["Error"] = "Only a booked, future appointment that isn't in the doctor's Google Calendar yet can be synced.";
+        }
+        else if (await CreateCalendarEventAsync(appointment, appointment.Doctor, appointment.Patient))
+        {
+            TempData["Status"] = $"Added to {appointment.Doctor.FullName}'s Google Calendar.";
+        }
+        else
+        {
+            TempData["Warning"] = "The doctor's Google Calendar still couldn't be updated. Try again later.";
+        }
+
+        if (Url.IsLocalUrl(returnUrl))
+        {
+            return Redirect(returnUrl);
+        }
+        return RedirectToAction(nameof(Index));
+    }
+
+    // Creates the Google event for a booked appointment and stores its id in google_event_id.
+    // Call it AFTER the appointment is saved. Returns false only when sync is on and Google failed;
+    // true when it worked or there was nothing to do (sync off, or the doctor has no calendar).
+    private async Task<bool> CreateCalendarEventAsync(Appointment appointment, Doctor doctor, Patient patient)
+    {
+        if (!_calendar.IsEnabled || doctor.CalendarId == null)
+        {
+            return true;
+        }
+
+        var eventId = await _calendar.CreateEventAsync(doctor.CalendarId, new CalendarAppointment(
+            appointment.Id, patient.Id, patient.FullName, appointment.AppointmentType, appointment.VisitDatetime, appointment.Notes));
+        if (eventId == null)
+        {
+            return false; // google_event_id stays NULL, so "Sync to calendar" can retry
+        }
+
+        appointment.GoogleEventId = eventId;
+        // CancellationToken.None: the event now exists in Google, so its id must be saved even if
+        // the user has closed the page (otherwise a retry would create a second event).
+        await _db.SaveChangesAsync(CancellationToken.None);
+        return true;
     }
 
     // Reads the patient id from a datalist suggestion such as "Fatma Ali Ibrahim (#2, 1992-07-22)".

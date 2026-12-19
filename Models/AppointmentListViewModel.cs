@@ -24,6 +24,21 @@ public class AppointmentListViewModel
     public bool ShowDoctorFilter { get; set; }
     public List<Doctor> Doctors { get; set; } = [];   // the datalist suggestions
 
+    // Google Calendar sync is switched on (decides whether "Not in calendar" can appear).
+    public bool CalendarEnabled { get; set; }
+
+    // A booked, future appointment that should be in its doctor's Google Calendar but isn't
+    // (an earlier sync failed). Used by the list ("Not in calendar" + "Sync to calendar") and by
+    // AppointmentsController.SyncCalendar, so both use the same rule.
+    public static bool IsMissingFromCalendar(Appointment appointment, bool calendarEnabled)
+    {
+        return calendarEnabled
+            && appointment.Status == "booked"
+            && appointment.VisitDatetime > DateTime.UtcNow
+            && appointment.GoogleEventId == null
+            && appointment.Doctor.CalendarId != null;
+    }
+
     // The query string values for a link to another page with the same filters,
     // used by Previous/Next as asp-all-route-data.
     public Dictionary<string, string> RouteValues(int page)

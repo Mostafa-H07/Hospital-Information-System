@@ -85,7 +85,13 @@
                             <td><a asp-controller="Patients" asp-action="Details" asp-route-id="@a.PatientId">@a.Patient.FullName</a></td>
                             <td>@a.Doctor.FullName</td>
                             <td>@a.AppointmentType.Replace('_', '-')</td>
-                            <td>@a.Status</td>
+                            <td>
+                                @a.Status
+                                @if (AppointmentListViewModel.IsMissingFromCalendar(a, Model.CalendarEnabled))
+                                {
+                                    <span class="tag-warning">Not in calendar</span>
+                                }
+                            </td>
                             <td>
                                 @* The list only shows a doctor their own appointments, so they may complete any row here. *@
                                 @if (isBooked && a.VisitDatetime <= now)
@@ -99,6 +105,13 @@
                                         <input type="hidden" name="returnUrl" value="@returnUrl" />
                                         <button type="submit" class="btn btn-danger"
                                                 onclick="return confirm('Cancel this appointment?')">Cancel</button>
+                                    </form>
+                                }
+                                @if (canManage && AppointmentListViewModel.IsMissingFromCalendar(a, Model.CalendarEnabled))
+                                {
+                                    <form asp-action="SyncCalendar" asp-route-id="@a.Id" method="post" class="inline-form">
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button type="submit" class="btn">Sync to calendar</button>
                                     </form>
                                 }
                             </td>

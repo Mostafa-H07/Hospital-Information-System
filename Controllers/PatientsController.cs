@@ -1,3 +1,4 @@
+using HospitalInformationSystem.Calendar;
 using HospitalInformationSystem.Data;
 using HospitalInformationSystem.Domain;
 using HospitalInformationSystem.Models;
@@ -17,11 +18,13 @@ public class PatientsController : Controller
 {
     private readonly AppDbContext _db;
     private readonly IWebHostEnvironment _env;
+    private readonly GoogleCalendarSync _calendar;
 
-    public PatientsController(AppDbContext db, IWebHostEnvironment env)
+    public PatientsController(AppDbContext db, IWebHostEnvironment env, GoogleCalendarSync calendar)
     {
         _db = db;
         _env = env;
+        _calendar = calendar;
     }
 
     // GET /Patients?page=2&pageSize=20
@@ -245,10 +248,22 @@ public class PatientsController : Controller
             .ToListAsync(cancellationToken);
 
         // STEP 4: calendar sync (create / update / delete event)   -> delete the events of this patient's
-        // future booked appointments (the CASCADE below removes the rows).
+        // appointments (the CASCADE below removes the rows). Read which events exist BEFORE the delete:
+        // afterwards the appointment rows, and with them the event ids, are gone.
+        var calendarEvents = await _db.Appointments
+            .Where(a => a.PatientId == id && a.GoogleEventId != null && a.Doctor.CalendarId != null)
+            .Select(a => new { a.Doctor.CalendarId, a.GoogleEventId })
+            .ToListAsync(cancellationToken);
 
         _db.Patients.Remove(patient);
         await _db.SaveChangesAsync(cancellationToken);
+
+        // Only after the database delete succeeded. A failure is only logged (by GoogleCalendarSync):
+        // the patient is gone either way, and a leftover event is removed by the next reset.
+        foreach (var calendarEvent in calendarEvents)
+        {
+            await _calendar.DeleteEventAsync(calendarEvent.CalendarId!, calendarEvent.GoogleEventId!);
+        }
 
         // Only after the database delete succeeded: if it had failed, the patient would keep their files.
         UploadedFiles.DeletePatientPhoto(photoPath, _env.WebRootPath);

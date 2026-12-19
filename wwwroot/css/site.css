@@ -22,6 +22,8 @@
      .input-small         a narrow input, e.g. the "Per page" number
    Messages
      .status              green "it worked" message (TempData["Status"])
+     .warning             yellow "saved, but..." message (TempData["Warning"])
+     .tag-warning         a small yellow label in a table cell (e.g. "Not in calendar")
    Tables
      .table-scroll        wrap a .table so it scrolls sideways on small screens
      .table               data table
@@ -49,6 +51,8 @@
     --color-danger-light: #fdecea;
     --color-success-light: #e7f5ec;
     --color-success: #1d6b3a;
+    --color-warning-light: #fff6dc;
+    --color-warning: #7a5600;
     --color-text: #1f2a29;
     --color-muted: #5f6d6b;
     --color-border: #d8e0df;
@@ -354,6 +358,27 @@ textarea:focus-visible {
     border-radius: var(--radius);
     padding: 0.6rem var(--space);
     margin: 0 0 var(--space);
+}
+
+/* Saved, but a side step failed (e.g. the Google Calendar couldn't be updated). */
+.warning {
+    background: var(--color-warning-light);
+    color: var(--color-warning);
+    border: 1px solid var(--color-warning);
+    border-radius: var(--radius);
+    padding: 0.6rem var(--space);
+    margin: 0 0 var(--space);
+}
+
+.tag-warning {
+    display: inline-block;
+    margin-left: 0.4rem;
+    padding: 0.05rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    background: var(--color-warning-light);
+    color: var(--color-warning);
+    border: 1px solid var(--color-warning);
 }
 
 /* ---- Tables -------------------------------------------------------------- */

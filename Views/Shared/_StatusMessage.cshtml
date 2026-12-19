@@ -1,6 +1,7 @@
 @* Shows the one-time messages an action set before redirecting. They disappear on the next request.
      TempData["Status"] = "Patient registered.";                 green "it worked" message
      TempData["NextStepUrl"] / ["NextStepText"]                  an optional link after it (e.g. "Book follow-up")
+     TempData["Warning"] = "Appointment booked, but ...";        yellow: it was saved, but something else failed
      TempData["Error"] = "Only booked appointments can ...";      red message *@
 @if (TempData["Status"] is string status)
 {
@@ -11,6 +12,10 @@
             <a class="btn btn-primary" href="@nextUrl">@nextText</a>
         }
     </p>
+}
+@if (TempData["Warning"] is string warning)
+{
+    <p class="warning" role="status">@warning</p>
 }
 @if (TempData["Error"] is string error)
 {
