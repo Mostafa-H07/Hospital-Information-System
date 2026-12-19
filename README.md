@@ -7,8 +7,9 @@ for a **dental clinic**, built with ASP.NET Core MVC and PostgreSQL.
 **Phase 2** (in progress) adds roles (admin, staff, doctor, patient), patient self-registration,
 admin account management, appointments with the dental workflow (consultation → treatment →
 follow-up), visit records, patient profiles with a history timeline, private patient files, a public
-home page with a contact form, public doctor profiles, a messages inbox and an admin dashboard. All pages
-work on phones (the navigation folds into a "Menu" button).
+home page with a contact form, public doctor profiles, a messages inbox, an admin dashboard, and a
+one-way sync of appointments to each doctor's Google Calendar. All pages work on phones (the navigation
+folds into a "Menu" button).
 
 The team rules are in `CONVENTIONS.md`. It's kept locally (git-ignored), not in the repo.
 
@@ -30,6 +31,9 @@ copy appsettings.Development.example.json appsettings.Development.json
 
 `appsettings.Development.json` is git-ignored, so each of us keeps our own password and we never get merge
 conflicts over it.
+
+The example file also has a `GoogleCalendar` section. **Set `"Enabled": false` there** unless you have
+the Google key (see [Google Calendar sync](#google-calendar-sync)); everything else works without it.
 
 ### 2. Run
 
@@ -150,6 +154,77 @@ appointments per doctor, and the most common procedures. The bars are plain CSS.
 **Patient files are private.** They are stored in `App_Data/patient-files/` (outside `wwwroot`, so
 they have no URL) and can only be downloaded through `/PatientFiles/Download/5`, which checks the user.
 
+## Google Calendar sync
+
+Each doctor's appointments are mirrored in a Google Calendar: **booking** creates an event, **rescheduling**
+moves it, **cancelling** deletes it, and deleting a patient deletes their events. It is **one-way**: the app
+writes to Google and never reads changes back, so editing an event in Google Calendar changes nothing
+in the app (each event's description says so). Completing an appointment leaves its event alone.
+
+The database always comes first: the app saves the change, then calls Google. If Google can't be reached
+(no internet, wrong key, API error), the change is still saved and the page shows a yellow warning. A booked
+future appointment that has no event yet shows **Not in calendar** in the appointment list, with a
+**Sync to calendar** button (admin, staff) to try again.
+
+The event title is the type and the patient's name ("Treatment: Fatma Ali Ibrahim"), 30 minutes from the
+appointment time in the clinic's time zone (Africa/Cairo). Events are tagged in their private extended
+properties (`source = hospital-info-system`, `appointmentId`), so the app only ever deletes its own events.
+All Google code is in `Calendar/GoogleCalendarSync.cs`.
+
+### Running without Google (sync off)
+
+Set `"Enabled": false` in the `GoogleCalendar` section of `appsettings.Development.json`, or leave the
+key file out. The app then runs normally and logs one line at startup, for example
+`Google Calendar sync is OFF (GoogleCalendar:Enabled is false).`
+
+### One-time Google setup (only the person who demonstrates the sync)
+
+1. In the [Google Cloud console](https://console.cloud.google.com/), create a project and **enable the
+   Google Calendar API** (*APIs & Services* → *Library*).
+2. Create a **service account** (*IAM & Admin* → *Service accounts*). It needs no project roles.
+3. On the service account, *Keys* → *Add key* → *JSON*. Save the file **outside the repo** (for example
+   `D:\...\secrets\`). It is a password: never commit, share or paste it.
+4. In Google Calendar (your own account), create one test calendar per seeded dentist. For each one:
+   *Settings and sharing* → *Share with specific people* → add the service account's email
+   (`...@...iam.gserviceaccount.com`) with **Make changes to events**. Copy the **Calendar ID** from
+   *Integrate calendar*.
+5. Fill in `appsettings.Development.json`:
+
+   ```json
+   "GoogleCalendar": {
+     "Enabled": true,
+     "KeyFilePath": "D:/path/outside/the/repo/your-key.json",
+     "TimeZone": "Africa/Cairo",
+     "DemoViewerEmail": "your.gmail@gmail.com",
+     "SeedDoctorCalendars": {
+       "dr.dina@hospital.test": "<calendar id 1>@group.calendar.google.com",
+       "dr.karim@hospital.test": "<calendar id 2>@group.calendar.google.com",
+       "dr.hoda@hospital.test": "<calendar id 3>@group.calendar.google.com",
+       "dr.amr@hospital.test": "<calendar id 4>@group.calendar.google.com"
+     }
+   }
+   ```
+
+6. Run `dotnet run -- --reset-db`. The startup log says `Google Calendar sync is ON` and how many events it created.
+
+### What happens on reset
+
+After `--reset-db` (and on first setup) the app sets each seeded doctor's `calendar_id` from
+`SeedDoctorCalendars`, **deletes the events it created earlier** in those calendars (only events tagged
+`source = hospital-info-system`; nothing else is touched), and creates one event for every future booked
+appointment. So after each reset the calendars show exactly the app's upcoming appointments, with no
+duplicates. Calendars made for doctors added through `/Users` are not deleted by a reset (their doctors
+are gone from the database afterwards); delete them in Google if you don't need them.
+
+### New doctors get their own calendar
+
+When the admin creates a doctor at `/Users`, the app creates a calendar named
+"Dr. {name} – Dental Clinic" (owned by the service account, in the clinic's time zone), shares it
+read-only with the doctor's email and with `DemoViewerEmail`, and stores its id in `doctors.calendar_id`.
+If Google fails, the doctor is still created, without a calendar, and the admin sees a warning. Each
+doctor's profile shows "Synced with Google Calendar" (with a link to the calendar) or "No calendar" to
+admin, staff and the doctor.
+
 ## Login accounts
 
 Created by `Data/DatabaseInitializer.cs` when the `users` table is empty (so after every reset).
@@ -175,6 +250,8 @@ These are development accounts only.
 ```
 Hospital-Information-System/
 ├── App_Data/patient-files/       # PRIVATE patient files (git-ignored, not served)
+├── Calendar/
+│   └── GoogleCalendarSync.cs     # all Google Calendar API calls (one-way sync, optional)
 ├── database/
 │   ├── schema.sql                # creates all tables (source of truth for the DB)
 │   └── seed.sql                  # sample patients, dentists, appointments, visits, messages
@@ -214,6 +291,6 @@ Hospital-Information-System/
 │   ├── css/site.css              # the only stylesheet
 │   ├── images/no-photo.svg       # placeholder when a patient or doctor has no photo
 │   └── uploads/                  # uploaded photos: patients/ and doctors/ (public, git-ignored)
-├── Program.cs                    # app setup: database, login cookie, routing
+├── Program.cs                    # app setup: database, login cookie, calendar sync, routing
 └── README.md
 ```

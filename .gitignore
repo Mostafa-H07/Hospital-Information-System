@@ -484,6 +484,12 @@ $RECYCLE.BIN/
 # --- Hospital Information System ---
 # Each teammate's own connection string (with their password). Copy appsettings.Development.example.json.
 appsettings.Development.json
+# Google service account keys are passwords. Keep them OUTSIDE the repo; these lines only catch
+# the usual places and names in case one is copied in by mistake.
+secrets/
+*service-account*.json
+*-key.json
+google-credentials*.json
 # Uploaded patient photos and files stay on each machine; keep only the empty folders.
 wwwroot/uploads/patients/*
 !wwwroot/uploads/patients/.gitkeep
