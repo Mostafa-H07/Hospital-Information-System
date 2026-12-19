@@ -48,10 +48,7 @@
                         <th>Date of birth</th>
                         <th>Email</th>
                         <th>Phone</th>
-                        @if (canEdit)
-                        {
-                            <th></th>
-                        }
+                        <th></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -60,13 +57,14 @@
                         <tr>
                             <td><img class="thumb" src="@(p.PhotoPath ?? "/images/no-photo.svg")" alt="Photo of @p.FullName" /></td>
                             <td>@p.Id</td>
-                            <td>@p.FullName</td>
+                            <td><a asp-action="Details" asp-route-id="@p.Id">@p.FullName</a></td>
                             <td>@p.DateOfBirth.ToString("yyyy-MM-dd")</td>
                             <td>@p.Email</td>
                             <td>@p.Phone</td>
-                            @if (canEdit)
-                            {
-                                <td>
+                            <td>
+                                <a class="btn btn-link" asp-action="Details" asp-route-id="@p.Id">View</a>
+                                @if (canEdit)
+                                {
                                     <a class="btn btn-link" asp-action="Edit" asp-route-id="@p.Id">Edit</a>
                                     @* A POST form, never a GET link: a link could be followed by a crawler or prefetch and delete data. *@
                                     <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="inline-form">
@@ -75,8 +73,8 @@
                                         <button type="submit" class="btn btn-danger"
                                                 onclick="return confirm('Delete this patient and all their appointments, visits and files? This cannot be undone.')">Delete</button>
                                     </form>
-                                </td>
-                            }
+                                }
+                            </td>
                         </tr>
                     }
                 </tbody>

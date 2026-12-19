@@ -1,0 +1,171 @@
+@model PatientProfileViewModel
+@{
+    var p = Model.Patient;
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    var age = today.Year - p.DateOfBirth.Year;
+    if (p.DateOfBirth > today.AddYears(-age)) age--; // birthday not reached yet this year
+    // Where Cancel should come back to: this page.
+    var returnUrl = Context.Request.Path.ToString();
+}
+
+@* The patient profile, shared by /Patients/Details (staff, doctors) and /MyProfile (the patient).
+   Model.CanManage and Model.CanUpload decide which controls are shown. *@
+
+<div class="card">
+    <h2>Details</h2>
+    <img class="photo" src="@(p.PhotoPath ?? "/images/no-photo.svg")" alt="Photo of @p.FullName" />
+    <dl class="details">
+        <dt>Name</dt><dd>@p.FullName</dd>
+        <dt>Date of birth</dt><dd>@p.DateOfBirth.ToString("yyyy-MM-dd") (age @age)</dd>
+        <dt>Email</dt><dd>@p.Email</dd>
+        <dt>Phone</dt><dd>@p.Phone</dd>
+        <dt>City</dt><dd>@(p.City ?? "-")</dd>
+        <dt>Patient ID</dt><dd>@p.Id</dd>
+        <dt>Online account</dt><dd>@(p.UserId == null ? "No" : "Yes")</dd>
+    </dl>
+</div>
+
+<div class="card">
+    <div class="page-header">
+        <h2>Upcoming appointments</h2>
+        @if (Model.CanManage)
+        {
+            <a class="btn btn-primary" asp-controller="Appointments" asp-action="Create" asp-route-patientId="@p.Id">+ Book appointment</a>
+        }
+    </div>
+    @if (Model.Upcoming.Count == 0)
+    {
+        <p>No upcoming appointments.</p>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="table">
+                <thead>
+                    <tr><th>Date and time</th><th>Doctor</th><th>Type</th><th>Notes</th>@if (Model.CanManage) { <th></th> }</tr>
+                </thead>
+                <tbody>
+                    @foreach (var a in Model.Upcoming)
+                    {
+                        <tr>
+                            <td>@a.VisitDatetime.ToLocalTime().ToString("ddd yyyy-MM-dd HH:mm")</td>
+                            <td>@a.Doctor.FullName</td>
+                            <td>@a.AppointmentType.Replace('_', '-')</td>
+                            <td>@a.Notes</td>
+                            @if (Model.CanManage)
+                            {
+                                <td>
+                                    <a class="btn btn-link" asp-controller="Appointments" asp-action="Reschedule" asp-route-id="@a.Id">Reschedule</a>
+                                    <form asp-controller="Appointments" asp-action="Cancel" asp-route-id="@a.Id" method="post" class="inline-form">
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button type="submit" class="btn btn-danger" onclick="return confirm('Cancel this appointment?')">Cancel</button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="card">
+    <h2>History</h2>
+    @if (Model.Timeline.Count == 0)
+    {
+        <p>No history yet.</p>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="table">
+                <thead>
+                    <tr><th>Date</th><th>Kind</th><th>What</th><th>Details</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Timeline)
+                    {
+                        <tr>
+                            <td>@item.Date.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>@item.Kind</td>
+                            <td>
+                                @if (item.FileId != null)
+                                {
+                                    <a asp-controller="PatientFiles" asp-action="Download" asp-route-id="@item.FileId">@item.Title</a>
+                                }
+                                else
+                                {
+                                    @item.Title
+                                }
+                            </td>
+                            <td class="wrap">@item.Details</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="card">
+    <h2>Files</h2>
+    @if (Model.Files.Count == 0)
+    {
+        <p>No files yet.</p>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="table">
+                <thead>
+                    <tr><th>File</th><th>Category</th><th>Description</th><th>Uploaded</th>@if (Model.CanManage) { <th></th> }</tr>
+                </thead>
+                <tbody>
+                    @foreach (var f in Model.Files)
+                    {
+                        <tr>
+                            <td><a asp-controller="PatientFiles" asp-action="Download" asp-route-id="@f.Id">@f.OriginalName</a></td>
+                            <td>@(PatientFileInput.Categories.GetValueOrDefault(f.Category, f.Category))</td>
+                            <td>@f.Description</td>
+                            <td>@f.UploadedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                            @if (Model.CanManage)
+                            {
+                                <td>
+                                    <form asp-controller="PatientFiles" asp-action="Delete" asp-route-id="@f.Id" method="post" class="inline-form">
+                                        <button type="submit" class="btn btn-danger" onclick="return confirm('Delete this file? This cannot be undone.')">Delete</button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (Model.CanUpload)
+    {
+        <h3>Upload a file</h3>
+        @* enctype="multipart/form-data" is REQUIRED, or the file is never sent to the server. *@
+        <form asp-controller="PatientFiles" asp-action="Upload" method="post" enctype="multipart/form-data">
+            <input type="hidden" asp-for="Upload.PatientId" />
+            <div class="form-grid">
+                <div class="field">
+                    <label asp-for="Upload.Category"></label>
+                    <select asp-for="Upload.Category" asp-items="@(PatientFileInput.Categories.Select(c => new SelectListItem(c.Value, c.Key)))"></select>
+                </div>
+                <div class="field">
+                    <label asp-for="Upload.Description"></label>
+                    <input asp-for="Upload.Description" />
+                </div>
+                <div class="field">
+                    <label asp-for="Upload.File"></label>
+                    <input asp-for="Upload.File" type="file" accept=".pdf,.jpg,.jpeg,.png" aria-describedby="file-hint" />
+                    <small id="file-hint">PDF, JPG or PNG, max 10 MB</small>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Upload</button>
+        </form>
+    }
+</div>

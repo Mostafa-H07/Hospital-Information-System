@@ -1,0 +1,17 @@
+@model PatientProfileViewModel
+@{
+    ViewData["Title"] = Model.Patient.FullName;
+}
+
+<div class="page-header">
+    <h1>@Model.Patient.FullName</h1>
+    <div>
+        @if (Model.CanManage)
+        {
+            <a class="btn btn-primary" asp-action="Edit" asp-route-id="@Model.Patient.Id">Edit</a>
+        }
+        <a class="btn btn-link" asp-action="Index">Back to list</a>
+    </div>
+</div>
+
+<partial name="_PatientProfile" model="Model" />

@@ -1,3 +1,4 @@
+@model PatientProfileViewModel
 @{
     ViewData["Title"] = "My profile";
 }
@@ -6,7 +7,5 @@
     <h1>My profile</h1>
 </div>
 
-<div class="card">
-    <p>Hello, @User.Identity?.Name.</p>
-    <p>Your profile is coming in step 2: you'll see your details, your appointments and your visit history here.</p>
-</div>
+@* The same partial as the staff's patient page; Model.CanManage and Model.CanUpload are false here. *@
+<partial name="_PatientProfile" model="Model" />

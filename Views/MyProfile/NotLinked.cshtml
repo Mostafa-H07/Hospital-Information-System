@@ -1,0 +1,12 @@
+@{
+    ViewData["Title"] = "My profile";
+}
+
+<div class="page-header">
+    <h1>My profile</h1>
+</div>
+
+<div class="card">
+    <p>Hello, @User.Identity?.Name. Your account isn't linked to a patient record yet.</p>
+    <p>Please contact the clinic reception, and they'll connect your account to your patient file.</p>
+</div>

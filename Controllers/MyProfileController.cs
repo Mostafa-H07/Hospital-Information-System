@@ -1,16 +1,38 @@
+using System.Security.Claims;
+using HospitalInformationSystem.Data;
+using HospitalInformationSystem.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace HospitalInformationSystem.Controllers;
 
-// The logged-in patient's own page. Only the "patient" role may open it.
+// The logged-in patient's own profile. Only the "patient" role may open it, and it only ever
+// shows the patient linked to the logged-in account (patients.user_id), never one from the URL.
 [Authorize(Roles = "patient")]
 public class MyProfileController : Controller
 {
-    // GET /MyProfile   (a placeholder: step 2 adds the real profile)
-    [HttpGet]
-    public IActionResult Index()
+    private readonly AppDbContext _db;
+
+    public MyProfileController(AppDbContext db)
     {
-        return View();
+        _db = db;
+    }
+
+    // GET /MyProfile
+    [HttpGet]
+    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    {
+        var userId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var patient = await _db.Patients.SingleOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+        if (patient == null)
+        {
+            return View("NotLinked");
+        }
+
+        // Same data and partial view as /Patients/Details, with every staff control switched off
+        // (CanManage and CanUpload stay false): no edit, booking, cancelling or uploading.
+        var model = await PatientProfileViewModel.LoadAsync(_db, patient, cancellationToken);
+        return View(model);
     }
 }

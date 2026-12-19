@@ -61,6 +61,23 @@ public class PatientsController : Controller
         });
     }
 
+    // GET /Patients/Details/5   (admin, staff, doctor: the patient's profile and history)
+    [HttpGet]
+    public async Task<IActionResult> Details(int id, CancellationToken cancellationToken)
+    {
+        var patient = await _db.Patients.FindAsync([id], cancellationToken);
+        if (patient == null)
+        {
+            return NotFound();
+        }
+
+        var model = await PatientProfileViewModel.LoadAsync(_db, patient, cancellationToken);
+        model.CanManage = User.IsInRole("admin") || User.IsInRole("staff");
+        model.CanUpload = model.CanManage || User.IsInRole("doctor");
+        model.Upload.PatientId = patient.Id;
+        return View(model);
+    }
+
     // GET /Patients/Create
     [HttpGet]
     [Authorize(Roles = "admin,staff")]

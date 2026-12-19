@@ -24,6 +24,9 @@
      .table-scroll        wrap a .table so it scrolls sideways on small screens
      .table               data table
      .thumb               40px round photo
+     .photo               larger photo on a profile page
+     .details             a <dl> of label/value pairs (profile details)
+     .wrap                a table cell whose long text may wrap
      .pagination          Previous / Page X of Y / Next row
    ========================================================================== */
 
@@ -337,6 +340,33 @@ textarea:focus-visible {
     border-radius: 50%;
     object-fit: cover;
     display: block;
+}
+
+.photo {
+    width: 120px;
+    height: 120px;
+    border-radius: var(--radius);
+    object-fit: cover;
+    float: right;
+}
+
+.details {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.4rem 1.25rem;
+    margin: 0;
+}
+
+.details dt {
+    font-weight: 600;
+}
+
+.details dd {
+    margin: 0;
+}
+
+.table td.wrap {
+    white-space: normal;
 }
 
 .pagination {
