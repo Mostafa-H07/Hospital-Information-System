@@ -1,0 +1,67 @@
+@model List<Doctor>
+@{
+    ViewData["Title"] = "Welcome";
+}
+
+<section class="card hero">
+    <h1>City Dental Clinic</h1>
+    <p>Friendly, modern dental care for the whole family: from your first check-up to complete
+       treatment and aftercare, all under one roof.</p>
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        @* /login forwards a logged-in user to their own start page. *@
+        <a class="btn btn-primary" asp-controller="Account" asp-action="Login">Go to my start page</a>
+    }
+    else
+    {
+        <a class="btn btn-primary" asp-controller="Account" asp-action="Login">Log in</a>
+        <a class="btn" asp-controller="Account" asp-action="Register">Create an account</a>
+    }
+</section>
+
+<div class="section-grid">
+    <section class="card">
+        <h2>Our services</h2>
+        <ul>
+            <li><strong>Consultations:</strong> check-ups, x-rays and a clear treatment plan.</li>
+            <li><strong>Treatments:</strong> cleaning, fillings, root canals, extractions, implants and orthodontics (braces and clear aligners).</li>
+            <li><strong>Follow-ups:</strong> we check that every treatment has healed well.</li>
+        </ul>
+    </section>
+
+    <section class="card">
+        <h2>Opening hours</h2>
+        <dl class="details">
+            <dt>Saturday – Thursday</dt><dd>09:00 – 17:00</dd>
+            <dt>Friday</dt><dd>Closed</dd>
+        </dl>
+        <p>Appointments are 30 minutes. Book by phone or at our reception.</p>
+    </section>
+</div>
+
+<section class="card">
+    <div class="page-header">
+        <h2>Meet our dentists</h2>
+        <a class="btn btn-link" asp-controller="Doctors" asp-action="Index">All dentists</a>
+    </div>
+    <div class="doctor-grid">
+        @foreach (var d in Model)
+        {
+            <a class="doctor-card" asp-controller="Doctors" asp-action="Details" asp-route-id="@d.Id">
+                <img class="photo" src="@(d.PhotoPath ?? "/images/no-photo.svg")" alt="Photo of @d.FullName" />
+                <strong>@d.FullName</strong>
+                <span>@d.Specialty</span>
+            </a>
+        }
+    </div>
+</section>
+
+<section class="card">
+    <h2>Contact</h2>
+    <dl class="details">
+        <dt>Address</dt><dd>12 Example Street, Cairo</dd>
+        <dt>Phone</dt><dd>+20 2 1234 5678</dd>
+        <dt>Email</dt><dd>info@hospital.test</dd>
+    </dl>
+    <p><a class="btn btn-primary" asp-controller="Contact" asp-action="Index">Send us a message</a></p>
+</section>

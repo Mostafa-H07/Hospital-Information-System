@@ -1,0 +1,46 @@
+@model ContactInput
+@{
+    ViewData["Title"] = "Contact us";
+}
+
+<div class="page-header">
+    <h1>Contact us</h1>
+</div>
+
+<div class="card">
+    <p>Questions about a treatment, prices or opening hours? Send us a message and our reception will get back to you.</p>
+
+    <form asp-action="Index" method="post">
+        <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="FullName"></label>
+                <input asp-for="FullName" autocomplete="name" />
+                <span asp-validation-for="FullName" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Email"></label>
+                <input asp-for="Email" autocomplete="email" />
+                <span asp-validation-for="Email" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Phone"></label>
+                <input asp-for="Phone" autocomplete="tel" />
+                <span asp-validation-for="Phone" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Subject"></label>
+                <input asp-for="Subject" />
+                <span asp-validation-for="Subject" class="field-error"></span>
+            </div>
+        </div>
+        <div class="field">
+                <label asp-for="Message"></label>
+                <textarea asp-for="Message" rows="6"></textarea>
+                <span asp-validation-for="Message" class="field-error"></span>
+            </div>
+
+        <button type="submit" class="btn btn-primary">Send message</button>
+    </form>
+</div>

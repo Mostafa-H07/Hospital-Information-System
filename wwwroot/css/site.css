@@ -28,6 +28,10 @@
      .photo               larger photo on a profile page
      .details             a <dl> of label/value pairs (profile details)
      .wrap                a table cell whose long text may wrap
+   Public pages
+     .hero                the welcome card at the top of the home page
+     .section-grid        two cards side by side on desktop, stacked on mobile
+     .doctor-grid         a grid of .doctor-card links (photo, name, specialty)
      .pagination          Previous / Page X of Y / Next row
    ========================================================================== */
 
@@ -153,6 +157,7 @@ main.container {
     border-radius: var(--radius);
     box-shadow: var(--shadow);
     padding: calc(var(--space) * 1.5);
+    margin-bottom: var(--space);   /* space between stacked cards */
 }
 
 /* ---- Buttons ------------------------------------------------------------- */
@@ -380,6 +385,59 @@ textarea:focus-visible {
     justify-content: center;
     gap: var(--space);
     margin-top: var(--space);
+}
+
+/* ---- Public pages ------------------------------------------------------- */
+
+.site-name {
+    color: #fff;
+    text-decoration: none;
+}
+
+.hero p {
+    max-width: 60ch;
+}
+
+.hero .btn {
+    margin-right: 0.5rem;
+}
+
+.section-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space);
+    margin-bottom: var(--space);
+}
+
+.section-grid > .card {
+    margin-bottom: 0;
+}
+
+.doctor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: var(--space);
+}
+
+.doctor-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    padding: var(--space);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    text-align: center;
+    text-decoration: none;
+    color: var(--color-text);
+}
+
+.doctor-card:hover {
+    border-color: var(--color-primary);
+}
+
+.doctor-card .photo {
+    float: none;
 }
 
 /* ---- Login page ---------------------------------------------------------- */

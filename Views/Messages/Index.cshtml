@@ -1,0 +1,83 @@
+@model MessageListViewModel
+@{
+    ViewData["Title"] = "Messages";
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+}
+
+<div class="page-header">
+    <h1>Messages</h1>
+</div>
+
+<div class="card">
+    @* A GET form; no "page" field, so changing the filter or the size goes back to page 1. *@
+    <form asp-action="Index" method="get" class="toolbar">
+        <label for="show">Show</label>
+        <select id="show" name="show">
+            @foreach (var option in MessageListViewModel.ShowOptions)
+            {
+                <option value="@option" selected="@(option == Model.Show)">@option</option>
+            }
+        </select>
+        <label for="pageSize">Per page</label>
+        <input id="pageSize" name="pageSize" type="number" min="1" max="@Paging.MaxPageSize" value="@Model.PageSize" class="input-small" />
+        <button type="submit" class="btn">Apply</button>
+    </form>
+
+    @if (Model.TotalCount == 0)
+    {
+        <p>No messages here.</p>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="table">
+                <thead>
+                    <tr><th>Received</th><th>From</th><th>Subject</th><th>Message</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var m in Model.Messages)
+                    {
+                        <tr>
+                            <td>@m.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                            <td>
+                                @m.FullName<br />
+                                <a href="mailto:@m.Email">@m.Email</a>
+                                @if (m.Phone != null)
+                                {
+                                    <br />@m.Phone
+                                }
+                            </td>
+                            <td class="wrap">@m.Subject</td>
+                            <td class="wrap">@m.Message</td>
+                            <td>
+                                @if (m.IsHandled)
+                                {
+                                    <text>Handled</text>
+                                }
+                                else
+                                {
+                                    <form asp-action="MarkHandled" asp-route-id="@m.Id" method="post" class="inline-form">
+                                        <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                        <button type="submit" class="btn">Mark handled</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="pagination">
+            @if (Model.Page > 1)
+            {
+                <a class="btn" asp-action="Index" asp-route-show="@Model.Show" asp-route-page="@(Model.Page - 1)" asp-route-pageSize="@Model.PageSize">Previous</a>
+            }
+            <span>Page @Model.Page of @Model.TotalPages (@Model.TotalCount messages)</span>
+            @if (Model.Page < Model.TotalPages)
+            {
+                <a class="btn" asp-action="Index" asp-route-show="@Model.Show" asp-route-page="@(Model.Page + 1)" asp-route-pageSize="@Model.PageSize">Next</a>
+            }
+        </div>
+    }
+</div>

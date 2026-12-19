@@ -1,4 +1,15 @@
-﻿<!DOCTYPE html>
+@using Microsoft.EntityFrameworkCore
+@inject HospitalInformationSystem.Data.AppDbContext Db
+@{
+    // Reception's "Messages (3)" link needs the number of unhandled contact messages.
+    // It's one small COUNT query, run only for admin and staff.
+    var unhandledMessages = 0;
+    if (User.IsInRole("admin") || User.IsInRole("staff"))
+    {
+        unhandledMessages = await Db.ContactMessages.CountAsync(m => !m.IsHandled);
+    }
+}
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -9,7 +20,7 @@
 <body>
     <header class="site-header">
         <div class="container site-header-inner">
-            <span class="site-name">Hospital Information System</span>
+            <a class="site-name" asp-controller="Home" asp-action="Index">City Dental Clinic</a>
 
             @if (User.Identity?.IsAuthenticated == true)
             {
@@ -26,6 +37,7 @@
                     @if (User.IsInRole("admin") || User.IsInRole("staff"))
                     {
                         <a asp-controller="Appointments" asp-action="Index">Appointments</a>
+                        <a asp-controller="Messages" asp-action="Index">Messages (@unhandledMessages)</a>
                     }
                     @if (User.IsInRole("admin"))
                     {
@@ -47,6 +59,8 @@
             else
             {
                 <nav class="site-nav">
+                    <a asp-controller="Doctors" asp-action="Index">Our dentists</a>
+                    <a asp-controller="Contact" asp-action="Index">Contact</a>
                     <a asp-controller="Account" asp-action="Login">Log in</a>
                     <a asp-controller="Account" asp-action="Register">Create an account</a>
                 </nav>
