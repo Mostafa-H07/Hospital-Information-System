@@ -293,9 +293,13 @@ public static class DatabaseInitializer
     // Used only by the reset: the photos and files belong to patients that no longer exist.
     private static void DeleteUploadedFiles(IWebHostEnvironment env)
     {
-        foreach (var folderName in new[] { "patients", "patient-files" })
+        var folders = new[]
         {
-            var folder = Path.Combine(env.WebRootPath, "uploads", folderName);
+            UploadedFiles.PhotosFolder(env.WebRootPath),            // wwwroot/uploads/patients
+            UploadedFiles.PatientFilesFolder(env.ContentRootPath),  // App_Data/patient-files (private)
+        };
+        foreach (var folder in folders)
+        {
             if (!Directory.Exists(folder))
             {
                 continue;

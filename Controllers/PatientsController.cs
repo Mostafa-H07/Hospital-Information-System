@@ -250,7 +250,8 @@ public class PatientsController : Controller
             .Select(f => f.FilePath)
             .ToListAsync(cancellationToken);
 
-        // Step 4: also delete this patient's future appointments from Google Calendar here.
+        // STEP 4: calendar sync (create / update / delete event)   -> delete the events of this patient's
+        // future booked appointments (the CASCADE below removes the rows).
 
         _db.Patients.Remove(patient);
         await _db.SaveChangesAsync(cancellationToken);
@@ -259,7 +260,7 @@ public class PatientsController : Controller
         UploadedFiles.DeletePatientPhoto(photoPath, _env.WebRootPath);
         foreach (var filePath in filePaths)
         {
-            UploadedFiles.DeletePatientFile(filePath, _env.WebRootPath);
+            UploadedFiles.DeletePatientFile(filePath, _env.ContentRootPath);
         }
 
         TempData["Status"] = "Patient deleted, with their appointments, visits and files.";
