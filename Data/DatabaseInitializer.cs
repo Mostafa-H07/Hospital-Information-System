@@ -8,12 +8,17 @@ namespace HospitalInformationSystem.Data;
 // Runs once when the app starts (called from Program.cs) and makes sure the database is ready:
 //   1. the database exists,
 //   2. the tables and sample data exist (created from database/schema.sql and database/seed.sql),
-//   3. the two login accounts exist.
+//   3. the login accounts exist.
 // The SQL scripts stay the single source of truth for the schema: this class only runs them.
 // There are no EF Core migrations.
+//
+// Returns false when something went wrong (the error is already logged). Program.cs then stops
+// the app, so we never serve pages on top of a database that is missing or out of date.
 public static class DatabaseInitializer
 {
-    public static async Task InitializeAsync(AppDbContext db, IWebHostEnvironment env, ILogger logger, bool resetDatabase)
+    private static readonly string[] ScriptFiles = ["schema.sql", "seed.sql"];
+
+    public static async Task<bool> InitializeAsync(AppDbContext db, IWebHostEnvironment env, ILogger logger, bool resetDatabase)
     {
         var connectionString = db.Database.GetConnectionString()!;
 
@@ -30,10 +35,11 @@ public static class DatabaseInitializer
             {
                 if (!await RunScriptsAsync(connection, env, logger))
                 {
-                    return;
+                    return false;
                 }
-                DeleteUploadedPhotos(env);
-                logger.LogWarning("Database reset: all tables were recreated from schema.sql and seed.sql, and uploaded photos were deleted.");
+                DeleteUploadedFiles(env);
+                logger.LogWarning("Database reset from schema.sql and seed.sql: {Counts}. Uploaded files were deleted.",
+                    await CountRowsAsync(connection));
             }
             else if (!await TablesExistAsync(connection))
             {
@@ -41,13 +47,15 @@ public static class DatabaseInitializer
                 // so running it on a database that has tables would delete all the data.
                 if (!await RunScriptsAsync(connection, env, logger))
                 {
-                    return;
+                    return false;
                 }
-                logger.LogInformation("Created the tables and sample data from schema.sql and seed.sql.");
+                logger.LogInformation("Created the tables and sample data from schema.sql and seed.sql: {Counts}.",
+                    await CountRowsAsync(connection));
             }
 
             // Step 3: create the login accounts if the users table is empty.
-            await CreateStaffAccountsIfMissingAsync(db, logger);
+            await CreateAccountsIfMissingAsync(db, logger);
+            return true;
         }
         catch (NpgsqlException ex)
         {
@@ -55,6 +63,7 @@ public static class DatabaseInitializer
             logger.LogError(
                 "Could not connect to the database ({Message}). Check ConnectionStrings:HospitalDb in appsettings.Development.json and that PostgreSQL is running.",
                 ex.Message);
+            return false;
         }
     }
 
@@ -93,27 +102,43 @@ public static class DatabaseInitializer
     }
 
     // Runs schema.sql, then seed.sql, inside ONE transaction: if anything fails, PostgreSQL
-    // undoes all of it, so the database is never left half-created.
-    // Returns false (after logging which file failed) if a script has an error.
+    // undoes all of it, so the database is left exactly as it was before (old data included).
+    // Returns false (after logging which file failed, and where) if a script has an error.
     private static async Task<bool> RunScriptsAsync(NpgsqlConnection connection, IWebHostEnvironment env, ILogger logger)
     {
         await using var transaction = await connection.BeginTransactionAsync();
 
-        foreach (var fileName in new[] { "schema.sql", "seed.sql" })
+        foreach (var fileName in ScriptFiles)
         {
             var path = Path.Combine(env.ContentRootPath, "database", fileName);
+            if (!File.Exists(path))
+            {
+                logger.LogCritical("DATABASE SETUP FAILED: database/{File} was not found at {Path}. Nothing was changed.", fileName, path);
+                return false;
+            }
             var sql = await File.ReadAllTextAsync(path);
 
-            try
+            // Run the statements one at a time, so when PostgreSQL rejects one we know which
+            // (and where it starts in the file).
+            foreach (var statement in SplitStatements(sql))
             {
-                await using var command = new NpgsqlCommand(sql, connection, transaction);
-                await command.ExecuteNonQueryAsync();
-            }
-            catch (PostgresException ex)
-            {
-                // Leaving without Commit rolls the transaction back.
-                logger.LogError("database/{File} failed ({Message}). Nothing was changed. Fix the script and run the app again.", fileName, ex.MessageText);
-                return false;
+                try
+                {
+                    await using var command = new NpgsqlCommand(statement.Text, connection, transaction);
+                    await command.ExecuteNonQueryAsync();
+                }
+                catch (PostgresException ex)
+                {
+                    // Leaving without Commit rolls the whole transaction back, schema.sql included.
+                    logger.LogCritical(
+                        "DATABASE SETUP FAILED in database/{File}{Location}: {Message}{Detail}. " +
+                        "Nothing was changed: the database still has its previous tables and data. Fix the script and run the command again.",
+                        fileName,
+                        DescribeErrorLocation(sql, statement, ex.Position),
+                        ex.MessageText,
+                        ex.Detail == null ? "" : $" ({ex.Detail})");
+                    return false;
+                }
             }
         }
 
@@ -121,9 +146,103 @@ public static class DatabaseInitializer
         return true;
     }
 
+    // Turns PostgreSQL's error position into " at line 42, statement starting at line 40".
+    // PostgreSQL counts the position (1 = first character) from the start of the failing
+    // statement, so we add where that statement starts in the file and count the line breaks.
+    private static string DescribeErrorLocation(string sql, (string Text, int Start) statement, int position)
+    {
+        var statementLine = LineAt(sql, statement.Start);
+        if (position <= 0)
+        {
+            return $" in the statement starting at line {statementLine}";
+        }
+        var errorLine = LineAt(sql, Math.Min(sql.Length, statement.Start + position - 1));
+        return $" at line {errorLine} (statement starting at line {statementLine})";
+    }
+
+    private static int LineAt(string text, int offset)
+    {
+        return text.Take(offset).Count(c => c == '\n') + 1;
+    }
+
+    // Splits a script into its statements at each ';', and remembers where each one starts.
+    // A ';' inside a 'string', a "quoted name" or a comment doesn't end a statement.
+    // Our scripts don't use $$-quoted function bodies, so those aren't handled.
+    private static List<(string Text, int Start)> SplitStatements(string sql)
+    {
+        var statements = new List<(string Text, int Start)>();
+        var start = 0;
+        var i = 0;
+        while (i < sql.Length)
+        {
+            var c = sql[i];
+            if (c == '\'' || c == '"')
+            {
+                // Skip to the closing quote. A doubled quote ('' or "") is an escaped quote,
+                // and the loop simply treats it as closing and reopening.
+                var close = sql.IndexOf(c, i + 1);
+                i = close < 0 ? sql.Length : close + 1;
+            }
+            else if (c == '-' && i + 1 < sql.Length && sql[i + 1] == '-')
+            {
+                var lineEnd = sql.IndexOf('\n', i);
+                i = lineEnd < 0 ? sql.Length : lineEnd + 1;
+            }
+            else if (c == '/' && i + 1 < sql.Length && sql[i + 1] == '*')
+            {
+                var close = sql.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                i = close < 0 ? sql.Length : close + 2;
+            }
+            else if (c == ';')
+            {
+                AddStatement(sql, start, i, statements);
+                start = i + 1;
+                i++;
+            }
+            else
+            {
+                i++;
+            }
+        }
+        AddStatement(sql, start, sql.Length, statements);
+        return statements;
+    }
+
+    // Adds sql[start..end) as a statement, after skipping the blank lines and -- comment lines
+    // in front of it (so Start points at its first real line). Adds nothing if only those remain.
+    private static void AddStatement(string sql, int start, int end, List<(string Text, int Start)> statements)
+    {
+        while (start < end)
+        {
+            var lineEnd = sql.IndexOf('\n', start, end - start);
+            var line = sql[start..(lineEnd < 0 ? end : lineEnd)].Trim();
+            if (line.Length > 0 && !line.StartsWith("--"))
+            {
+                break;
+            }
+            start = lineEnd < 0 ? end : lineEnd + 1;
+        }
+
+        if (start < end)
+        {
+            statements.Add((sql[start..end], start));
+        }
+    }
+
+    // One line for the log, e.g. "50 patients, 4 doctors, 120 appointments".
+    private static async Task<string> CountRowsAsync(NpgsqlConnection connection)
+    {
+        await using var command = new NpgsqlCommand(
+            "SELECT (SELECT count(*) FROM patients), (SELECT count(*) FROM doctors), (SELECT count(*) FROM appointments)",
+            connection);
+        await using var reader = await command.ExecuteReaderAsync();
+        await reader.ReadAsync();
+        return $"{reader.GetInt64(0)} patients, {reader.GetInt64(1)} doctors, {reader.GetInt64(2)} appointments";
+    }
+
     // The same two accounts the README lists. Done in C# (not seed.sql) because the password
     // hash must come from PasswordHasher<User>, the same class that checks it at login.
-    private static async Task CreateStaffAccountsIfMissingAsync(AppDbContext db, ILogger logger)
+    private static async Task CreateAccountsIfMissingAsync(AppDbContext db, ILogger logger)
     {
         if (await db.Users.AnyAsync())
         {
@@ -141,8 +260,8 @@ public static class DatabaseInitializer
         logger.LogInformation("Created the login accounts admin@hospital.test and staff@hospital.test.");
     }
 
-    // Used only by the reset: the photos belong to patients that no longer exist.
-    private static void DeleteUploadedPhotos(IWebHostEnvironment env)
+    // Used only by the reset: the files belong to patients that no longer exist.
+    private static void DeleteUploadedFiles(IWebHostEnvironment env)
     {
         var folder = Path.Combine(env.WebRootPath, "uploads", "patients");
         if (!Directory.Exists(folder))

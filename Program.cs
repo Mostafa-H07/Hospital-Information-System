@@ -34,10 +34,20 @@ var app = builder.Build();
 
 // Make sure the database, its tables (from database/*.sql) and the login accounts exist.
 // "dotnet run -- --reset-db" recreates everything from the scripts (deletes all data).
+// We also accept --reset-db when it reaches args without the "--" separator.
+var resetDatabase = args.Any(a => string.Equals(a, "--reset-db", StringComparison.OrdinalIgnoreCase));
+bool databaseReady;
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await DatabaseInitializer.InitializeAsync(db, app.Environment, app.Logger, resetDatabase: args.Contains("--reset-db"));
+    databaseReady = await DatabaseInitializer.InitializeAsync(db, app.Environment, app.Logger, resetDatabase);
+}
+if (!databaseReady)
+{
+    // The error is already logged. Stop with a non-zero exit code instead of serving pages
+    // on top of stale or missing data. DisposeAsync flushes the log to the console first.
+    await app.DisposeAsync();
+    return 1;
 }
 
 if (!app.Environment.IsDevelopment())
@@ -64,3 +74,4 @@ app.MapControllerRoute(
     .WithStaticAssets();
 
 app.Run();
+return 0;
