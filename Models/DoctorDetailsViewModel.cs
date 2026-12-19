@@ -10,6 +10,9 @@ public class DoctorDetailsViewModel
     // Admin, or the doctor looking at their own profile.
     public bool CanEdit { get; set; }
 
+    // Admin, staff and the doctor themself see whether the doctor's Google Calendar is set up.
+    public bool ShowCalendarStatus { get; set; }
+
     // Only for admin and staff (null for everyone else): booked appointments from today on.
     public int? UpcomingAppointments { get; set; }
 }

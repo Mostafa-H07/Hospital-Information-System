@@ -28,6 +28,25 @@
     }
 </div>
 
+@if (Model.ShowCalendarStatus)
+{
+    <div class="card">
+        <h2>Google Calendar</h2>
+        @if (d.CalendarId != null)
+        {
+            @* Opens in Google Calendar for accounts the calendar is shared with. *@
+            <p>
+                Synced with Google Calendar: bookings, reschedules and cancellations appear there automatically.
+                <a href="https://calendar.google.com/calendar/embed?src=@Uri.EscapeDataString(d.CalendarId)" target="_blank" rel="noopener">Open the calendar</a>
+            </p>
+        }
+        else
+        {
+            <p>No calendar: this doctor's appointments are not synced to Google Calendar.</p>
+        }
+    </div>
+}
+
 @if (Model.UpcomingAppointments != null)
 {
     <div class="card">

@@ -1,3 +1,4 @@
+using HospitalInformationSystem.Calendar;
 using HospitalInformationSystem.Data;
 using HospitalInformationSystem.Domain;
 using HospitalInformationSystem.Models;
@@ -14,10 +15,12 @@ namespace HospitalInformationSystem.Controllers;
 public class UsersController : Controller
 {
     private readonly AppDbContext _db;
+    private readonly GoogleCalendarSync _calendar;
 
-    public UsersController(AppDbContext db)
+    public UsersController(AppDbContext db, GoogleCalendarSync calendar)
     {
         _db = db;
+        _calendar = calendar;
     }
 
     // GET /Users
@@ -86,12 +89,13 @@ public class UsersController : Controller
         user.PasswordHash = new PasswordHasher<User>().HashPassword(user, input.Password);
         _db.Users.Add(user);
 
+        Doctor? doctor = null;
         if (isDoctor)
         {
             // Setting the navigation property (User = user) links the two rows: EF inserts the user
             // first, then the doctor with doctors.user_id = the new user's id. SaveChanges runs both
             // INSERTs in one transaction, so we never get an account without its doctor row.
-            _db.Doctors.Add(new Doctor
+            doctor = new Doctor
             {
                 FullName = user.FullName,
                 Email = user.Email,
@@ -100,7 +104,8 @@ public class UsersController : Controller
                 DepartmentId = input.DepartmentId,
                 Bio = string.IsNullOrWhiteSpace(input.Bio) ? null : input.Bio.Trim(),
                 User = user,
-            });
+            };
+            _db.Doctors.Add(doctor);
         }
 
         try
@@ -112,6 +117,24 @@ public class UsersController : Controller
         {
             ModelState.AddModelError(nameof(CreateUserInput.Email), "An account or doctor with this email already exists.");
             return View(input);
+        }
+
+        // Google Calendar: the doctor is saved; now give them their own calendar (see
+        // GoogleCalendarSync.CreateDoctorCalendarAsync for why the app creates it). If that fails, the
+        // doctor still exists, just with calendar_id = NULL, and their bookings aren't synced.
+        if (doctor != null && _calendar.IsEnabled)
+        {
+            var calendarId = await _calendar.CreateDoctorCalendarAsync(doctor.FullName, doctor.Email);
+            if (calendarId == null)
+            {
+                TempData["Warning"] = "Doctor account created, but their Google Calendar couldn't be created.";
+                return RedirectToAction(nameof(Index));
+            }
+            doctor.CalendarId = calendarId;
+            // CancellationToken.None: the calendar now exists in Google, so its id must be saved.
+            await _db.SaveChangesAsync(CancellationToken.None);
+            TempData["Status"] = "Doctor account created, with a Google Calendar for their appointments.";
+            return RedirectToAction(nameof(Index));
         }
 
         TempData["Status"] = isDoctor ? "Doctor account created." : "Staff account created.";

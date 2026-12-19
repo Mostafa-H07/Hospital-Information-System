@@ -9,7 +9,9 @@ namespace HospitalInformationSystem.Data;
 // Runs once when the app starts (called from Program.cs) and makes sure the database is ready:
 //   1. the database exists,
 //   2. the tables and sample data exist (created from database/schema.sql and database/seed.sql),
-//   3. the login accounts exist.
+//   3. the login accounts exist,
+//   4. after a reset or first setup: the seeded doctors' Google Calendars show exactly the
+//      app's upcoming appointments (only when calendar sync is on).
 // The SQL scripts stay the single source of truth for the schema: this class only runs them.
 // There are no EF Core migrations.
 //
@@ -33,6 +35,7 @@ public static class DatabaseInitializer
             await using var connection = new NpgsqlConnection(connectionString);
             await connection.OpenAsync();
 
+            var scriptsRan = false;
             if (resetDatabase)
             {
                 if (!await RunScriptsAsync(connection, env, logger))
@@ -40,6 +43,7 @@ public static class DatabaseInitializer
                     return false;
                 }
                 DeleteUploadedFiles(env);
+                scriptsRan = true;
                 logger.LogWarning("Database reset from schema.sql and seed.sql: {Counts}. Uploaded files were deleted.",
                     await CountRowsAsync(connection));
             }
@@ -53,10 +57,17 @@ public static class DatabaseInitializer
                 }
                 logger.LogInformation("Created the tables and sample data from schema.sql and seed.sql: {Counts}.",
                     await CountRowsAsync(connection));
+                scriptsRan = true;
             }
 
             // Step 3: create the login accounts if the users table is empty.
             await CreateAccountsIfMissingAsync(db, logger);
+
+            // Step 4: the seeded data is new, so the calendars must be brought in line with it.
+            if (scriptsRan)
+            {
+                await SyncSeedCalendarsAsync(db, calendar, logger);
+            }
             return true;
         }
         catch (NpgsqlException ex)
@@ -290,6 +301,78 @@ public static class DatabaseInitializer
         logger.LogInformation(
             "Created the login accounts: admin@hospital.test, staff@hospital.test, {Doctors} doctor accounts{Patient}.",
             doctors.Count, patient == null ? "" : " and patient@hospital.test");
+    }
+
+    // After a reset or first setup. Google Calendar is only a mirror, so nothing here can stop the
+    // app from starting: a Google failure is logged, and those appointments stay without an event.
+    //   1. doctors.calendar_id for each seeded doctor, from GoogleCalendar:SeedDoctorCalendars (by email);
+    //   2. delete the events an EARLIER run created in those calendars (tagged source =
+    //      hospital-info-system; anything else in the calendar is never touched);
+    //   3. create one event per future booked appointment and store its google_event_id.
+    // Step 2 is why a second reset doesn't leave duplicates: the old events are removed before
+    // the new ones are created, because the new database no longer knows the old event ids.
+    private static async Task SyncSeedCalendarsAsync(AppDbContext db, GoogleCalendarSync calendar, ILogger logger)
+    {
+        if (!calendar.IsEnabled)
+        {
+            logger.LogInformation("Google Calendar sync is off, so the seeded doctors' calendars were not set up.");
+            return;
+        }
+
+        var doctors = await db.Doctors.ToListAsync();
+        foreach (var doctor in doctors)
+        {
+            if (calendar.SeedDoctorCalendars.TryGetValue(doctor.Email, out var calendarId))
+            {
+                doctor.CalendarId = calendarId;
+            }
+        }
+        await db.SaveChangesAsync();
+
+        var removed = 0;
+        var failedCalendars = new List<string>();
+        foreach (var doctor in doctors.Where(d => d.CalendarId != null))
+        {
+            var count = await calendar.ClearAppEventsAsync(doctor.CalendarId!);
+            if (count < 0)
+            {
+                failedCalendars.Add(doctor.CalendarId!); // already logged by GoogleCalendarSync
+            }
+            else
+            {
+                removed += count;
+            }
+        }
+
+        var now = DateTime.UtcNow;
+        var appointments = await db.Appointments
+            .Include(a => a.Patient)
+            .Include(a => a.Doctor)
+            .Where(a => a.Status == "booked" && a.VisitDatetime > now && a.Doctor.CalendarId != null)
+            .OrderBy(a => a.VisitDatetime)
+            .ToListAsync();
+        var created = 0;
+        foreach (var appointment in appointments)
+        {
+            // A calendar we couldn't clear still has its old events: adding new ones would duplicate them.
+            if (failedCalendars.Contains(appointment.Doctor.CalendarId!))
+            {
+                continue;
+            }
+            var eventId = await calendar.CreateEventAsync(appointment.Doctor.CalendarId!, new CalendarAppointment(
+                appointment.Id, appointment.PatientId, appointment.Patient.FullName, appointment.AppointmentType,
+                appointment.VisitDatetime, appointment.Notes));
+            if (eventId != null)
+            {
+                appointment.GoogleEventId = eventId;
+                created++;
+            }
+        }
+        await db.SaveChangesAsync();
+
+        logger.LogInformation(
+            "Google Calendar: {Doctors} seeded doctors linked to their calendars; removed {Removed} old app events, created {Created} of {Total} events for future booked appointments.",
+            doctors.Count(d => d.CalendarId != null), removed, created, appointments.Count);
     }
 
     // Used only by the reset: the photos and files belong to patients that no longer exist.

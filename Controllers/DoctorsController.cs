@@ -45,6 +45,7 @@ public class DoctorsController : Controller
         {
             Doctor = doctor,
             CanEdit = User.Identity?.IsAuthenticated == true && IsAdminOrOwner(doctor.UserId),
+            ShowCalendarStatus = User.Identity?.IsAuthenticated == true && (User.IsInRole("staff") || IsAdminOrOwner(doctor.UserId)),
         };
         if (User.IsInRole("admin") || User.IsInRole("staff"))
         {
