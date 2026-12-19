@@ -7,16 +7,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HospitalInformationSystem.Controllers;
 
-// [Authorize] on the class protects EVERY action in this controller: anyone who
-// isn't logged in is sent to /login (and brought back here afterwards).
+// [Authorize(Roles = ...)] on the class: only logged-in admin, staff and doctor users can use
+// this controller. Anyone not logged in is sent to /login; a logged-in patient gets the
+// access-denied page. Actions that change data add a second [Authorize] that allows only
+// admin and staff. A user must pass BOTH attributes, so doctors can only view the list.
 // Don't add [AllowAnonymous] to any action here.
-[Authorize]
+[Authorize(Roles = "admin,staff,doctor")]
 public class PatientsController : Controller
 {
-    private const long MaxPhotoBytes = 2 * 1024 * 1024; // 2 MB
-    private static readonly string[] AllowedPhotoExtensions = [".jpg", ".jpeg", ".png"];
-    private static readonly string[] AllowedPhotoContentTypes = ["image/jpeg", "image/png"];
-
     private readonly AppDbContext _db;
     private readonly IWebHostEnvironment _env;
 
@@ -56,6 +54,7 @@ public class PatientsController : Controller
 
     // GET /Patients/Create
     [HttpGet]
+    [Authorize(Roles = "admin,staff")]
     public IActionResult Create()
     {
         return View(new PatientInput());
@@ -63,6 +62,7 @@ public class PatientsController : Controller
 
     // POST /Patients/Create
     [HttpPost]
+    [Authorize(Roles = "admin,staff")]
     public async Task<IActionResult> Create(PatientInput input, CancellationToken cancellationToken)
     {
         if (input.Photo == null)
@@ -78,7 +78,7 @@ public class PatientsController : Controller
             return View(input);
         }
 
-        var photoPath = await SavePhotoAsync(input.Photo!, cancellationToken);
+        var photoPath = await UploadedFiles.SavePatientPhotoAsync(input.Photo!, ModelState, _env.WebRootPath, cancellationToken);
         if (photoPath == null)
         {
             return View(input);
@@ -102,13 +102,13 @@ public class PatientsController : Controller
         }
         catch (DbUpdateException ex) when (AppDbContext.IsUniqueViolation(ex, AppDbContext.PatientsEmailUnique))
         {
-            DeletePhoto(photoPath);
+            UploadedFiles.DeletePatientPhoto(photoPath, _env.WebRootPath);
             ModelState.AddModelError(nameof(PatientInput.Email), "This email is already registered.");
             return View(input);
         }
         catch
         {
-            DeletePhoto(photoPath);
+            UploadedFiles.DeletePatientPhoto(photoPath, _env.WebRootPath);
             throw;
         }
 
@@ -118,6 +118,7 @@ public class PatientsController : Controller
 
     // GET /Patients/Edit/5
     [HttpGet]
+    [Authorize(Roles = "admin,staff")]
     public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
     {
         var patient = await _db.Patients.FindAsync([id], cancellationToken);
@@ -140,6 +141,7 @@ public class PatientsController : Controller
 
     // POST /Patients/Edit/5
     [HttpPost]
+    [Authorize(Roles = "admin,staff")]
     public async Task<IActionResult> Edit(int id, PatientInput input, CancellationToken cancellationToken)
     {
         var patient = await _db.Patients.FindAsync([id], cancellationToken);
@@ -163,10 +165,10 @@ public class PatientsController : Controller
         string? newPhotoPath = null;
         if (input.Photo != null)
         {
-            newPhotoPath = await SavePhotoAsync(input.Photo, cancellationToken);
+            newPhotoPath = await UploadedFiles.SavePatientPhotoAsync(input.Photo, ModelState, _env.WebRootPath, cancellationToken);
             if (newPhotoPath == null)
             {
-                return View(input); // SavePhotoAsync already added the error message
+                return View(input); // SavePatientPhotoAsync already added the error message
             }
         }
 
@@ -189,13 +191,13 @@ public class PatientsController : Controller
         }
         catch (DbUpdateException ex) when (AppDbContext.IsUniqueViolation(ex, AppDbContext.PatientsEmailUnique))
         {
-            DeletePhoto(newPhotoPath); // the save failed, so don't keep the new file (null is ignored)
+            UploadedFiles.DeletePatientPhoto(newPhotoPath, _env.WebRootPath); // the save failed, so don't keep the new file (null is ignored)
             ModelState.AddModelError(nameof(PatientInput.Email), "This email is already registered.");
             return View(input);
         }
 
         // Only after the save succeeded: the database no longer points to the old file.
-        DeletePhoto(oldPhotoPath);
+        UploadedFiles.DeletePatientPhoto(oldPhotoPath, _env.WebRootPath);
 
         TempData["Status"] = "Patient updated.";
         return RedirectToAction(nameof(Index));
@@ -205,6 +207,7 @@ public class PatientsController : Controller
     // Deletes the patient and, through ON DELETE CASCADE in schema.sql, their appointments,
     // visits and patient_files rows. Then deletes their uploaded files from disk.
     [HttpPost]
+    [Authorize(Roles = "admin,staff")]
     public async Task<IActionResult> Delete(int id, int page = 1, CancellationToken cancellationToken = default)
     {
         var patient = await _db.Patients.FindAsync([id], cancellationToken);
@@ -226,79 +229,13 @@ public class PatientsController : Controller
         await _db.SaveChangesAsync(cancellationToken);
 
         // Only after the database delete succeeded: if it had failed, the patient would keep their files.
-        DeletePhoto(photoPath);
+        UploadedFiles.DeletePatientPhoto(photoPath, _env.WebRootPath);
         foreach (var filePath in filePaths)
         {
-            DeletePatientFile(filePath);
+            UploadedFiles.DeletePatientFile(filePath, _env.WebRootPath);
         }
 
         TempData["Status"] = "Patient deleted, with their appointments, visits and files.";
         return RedirectToAction(nameof(Index), new { page });
-    }
-
-    // Checks and saves an uploaded photo to wwwroot/uploads/patients/{Guid}{ext}.
-    // Returns the web path to store in Patient.PhotoPath (e.g. "/uploads/patients/3f2a....jpg").
-    // If the file is not acceptable it adds an error on the Photo field and returns null,
-    // so the caller just does: if (photoPath == null) return View(input);
-    private async Task<string?> SavePhotoAsync(IFormFile photo, CancellationToken cancellationToken)
-    {
-        var extension = Path.GetExtension(photo.FileName).ToLowerInvariant();
-
-        // Check both: the extension decides how the file is served, the content type is what the browser sent.
-        if (!AllowedPhotoExtensions.Contains(extension) || !AllowedPhotoContentTypes.Contains(photo.ContentType.ToLowerInvariant()))
-        {
-            ModelState.AddModelError(nameof(PatientInput.Photo), "The photo must be a .jpg, .jpeg or .png image.");
-            return null;
-        }
-        if (photo.Length == 0)
-        {
-            ModelState.AddModelError(nameof(PatientInput.Photo), "The photo file is empty.");
-            return null;
-        }
-        if (photo.Length > MaxPhotoBytes)
-        {
-            ModelState.AddModelError(nameof(PatientInput.Photo), "The photo must be 2 MB or smaller.");
-            return null;
-        }
-
-        // A new random name: never trust the uploaded file name (clashes, odd characters, "../" tricks).
-        var fileName = $"{Guid.NewGuid()}{extension}";
-        var folder = Path.Combine(_env.WebRootPath, "uploads", "patients");
-        Directory.CreateDirectory(folder);
-
-        await using (var stream = new FileStream(Path.Combine(folder, fileName), FileMode.CreateNew))
-        {
-            await photo.CopyToAsync(stream, cancellationToken);
-        }
-
-        return $"/uploads/patients/{fileName}";
-    }
-
-    // Deletes a photo saved by SavePhotoAsync. Does nothing if the path is null or the file is already gone.
-    private void DeletePhoto(string? photoPath)
-    {
-        if (string.IsNullOrEmpty(photoPath))
-        {
-            return;
-        }
-
-        // GetFileName keeps us inside the uploads folder whatever the stored path contains.
-        var fullPath = Path.Combine(_env.WebRootPath, "uploads", "patients", Path.GetFileName(photoPath));
-        if (System.IO.File.Exists(fullPath))
-        {
-            System.IO.File.Delete(fullPath);
-        }
-    }
-
-    // Deletes a file of a patient_files row from wwwroot/uploads/patient-files/.
-    // Does nothing if the file is already gone.
-    private void DeletePatientFile(string filePath)
-    {
-        // GetFileName keeps us inside the uploads folder whatever the stored path contains.
-        var fullPath = Path.Combine(_env.WebRootPath, "uploads", "patient-files", Path.GetFileName(filePath));
-        if (System.IO.File.Exists(fullPath))
-        {
-            System.IO.File.Delete(fullPath);
-        }
     }
 }

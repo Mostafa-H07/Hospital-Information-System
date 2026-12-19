@@ -1,0 +1,120 @@
+using HospitalInformationSystem.Data;
+using HospitalInformationSystem.Domain;
+using HospitalInformationSystem.Models;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace HospitalInformationSystem.Controllers;
+
+// Account management, for admins only: list all users and create staff or doctor accounts.
+// There is deliberately no edit or delete (so an admin can't delete themselves either).
+[Authorize(Roles = "admin")]
+public class UsersController : Controller
+{
+    private readonly AppDbContext _db;
+
+    public UsersController(AppDbContext db)
+    {
+        _db = db;
+    }
+
+    // GET /Users
+    [HttpGet]
+    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    {
+        // The two sub-queries find the patient or doctor row that points at this user (user_id).
+        // EF turns them into sub-selects inside one SQL query.
+        var users = await _db.Users
+            .OrderBy(u => u.Role)
+            .ThenBy(u => u.FullName)
+            .Select(u => new UserListItem
+            {
+                Id = u.Id,
+                FullName = u.FullName,
+                Email = u.Email,
+                Role = u.Role,
+                LinkedPatient = _db.Patients.Where(p => p.UserId == u.Id).Select(p => p.FullName).FirstOrDefault(),
+                LinkedDoctor = _db.Doctors.Where(d => d.UserId == u.Id).Select(d => d.FullName).FirstOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+
+        return View(users);
+    }
+
+    // GET /Users/Create
+    [HttpGet]
+    public async Task<IActionResult> Create(CancellationToken cancellationToken)
+    {
+        var input = new CreateUserInput();
+        input.Departments = await _db.Departments.OrderBy(d => d.Name).ToListAsync(cancellationToken);
+        return View(input);
+    }
+
+    // POST /Users/Create
+    [HttpPost]
+    public async Task<IActionResult> Create(CreateUserInput input, CancellationToken cancellationToken)
+    {
+        // The view needs the drop-down again if we redisplay the form.
+        input.Departments = await _db.Departments.OrderBy(d => d.Name).ToListAsync(cancellationToken);
+
+        if (!CreateUserInput.AllowedRoles.Contains(input.Role))
+        {
+            ModelState.AddModelError(nameof(CreateUserInput.Role), "Choose staff or doctor.");
+        }
+        var isDoctor = input.Role == "doctor";
+        if (isDoctor && string.IsNullOrWhiteSpace(input.Specialty))
+        {
+            ModelState.AddModelError(nameof(CreateUserInput.Specialty), "A doctor needs a specialty.");
+        }
+        if (isDoctor && input.DepartmentId != null && !input.Departments.Any(d => d.Id == input.DepartmentId))
+        {
+            ModelState.AddModelError(nameof(CreateUserInput.DepartmentId), "Choose a department from the list.");
+        }
+        if (!ModelState.IsValid)
+        {
+            return View(input);
+        }
+
+        var user = new User
+        {
+            FullName = input.FullName.Trim(),
+            Email = input.Email.Trim().ToLower(),
+            Role = input.Role,
+        };
+        user.PasswordHash = new PasswordHasher<User>().HashPassword(user, input.Password);
+        _db.Users.Add(user);
+
+        if (isDoctor)
+        {
+            // Setting the navigation property (User = user) links the two rows: EF inserts the user
+            // first, then the doctor with doctors.user_id = the new user's id. SaveChanges runs both
+            // INSERTs in one transaction, so we never get an account without its doctor row.
+            _db.Doctors.Add(new Doctor
+            {
+                FullName = user.FullName,
+                Email = user.Email,
+                Phone = string.IsNullOrWhiteSpace(input.Phone) ? null : input.Phone.Trim(),
+                Specialty = input.Specialty!.Trim(),
+                DepartmentId = input.DepartmentId,
+                Bio = string.IsNullOrWhiteSpace(input.Bio) ? null : input.Bio.Trim(),
+                User = user,
+            });
+        }
+
+        try
+        {
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (AppDbContext.IsUniqueViolation(ex, AppDbContext.UsersEmailUnique)
+                                        || AppDbContext.IsUniqueViolation(ex, AppDbContext.DoctorsEmailUnique))
+        {
+            ModelState.AddModelError(nameof(CreateUserInput.Email), "An account or doctor with this email already exists.");
+            return View(input);
+        }
+
+        TempData["Status"] = isDoctor ? "Doctor account created." : "Staff account created.";
+        return RedirectToAction(nameof(Index));
+    }
+}

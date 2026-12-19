@@ -25,7 +25,8 @@ builder.Services
     {
         options.LoginPath = "/login";
         options.LogoutPath = "/logout";
-        options.AccessDeniedPath = "/login";
+        // Logged in, but the role isn't allowed on the page (e.g. a patient opening /Patients).
+        options.AccessDeniedPath = "/access-denied";
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
         options.SlidingExpiration = true; // each request within the 8 hours extends the session
     });

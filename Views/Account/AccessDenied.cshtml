@@ -1,0 +1,13 @@
+@{
+    ViewData["Title"] = "Access denied";
+}
+
+<div class="login-wrapper">
+    <div class="card login-card">
+        <h1>Access denied</h1>
+        <p>You don't have permission to view this page.</p>
+        <p>You're logged in as <strong>@User.Identity?.Name</strong>. If you need access, ask an administrator.</p>
+        @* /login sends a logged-in user on to their own start page. *@
+        <a class="btn btn-primary" asp-controller="Account" asp-action="Login">Go to my start page</a>
+    </div>
+</div>

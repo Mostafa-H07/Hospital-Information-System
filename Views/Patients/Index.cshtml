@@ -1,13 +1,20 @@
 @model PatientListViewModel
 @{
     ViewData["Title"] = "Patients";
+
+    // Doctors may only view the list. The buttons are hidden here, and the controller's
+    // [Authorize(Roles = "admin,staff")] refuses the actions even if someone posts by hand.
+    var canEdit = User.IsInRole("admin") || User.IsInRole("staff");
 }
 
 @* The status message (TempData["Status"]) is shown by the layout. *@
 
 <div class="page-header">
     <h1>Patients</h1>
-    <a class="btn btn-primary" asp-action="Create">+ Register patient</a>
+    @if (canEdit)
+    {
+        <a class="btn btn-primary" asp-action="Create">+ Register patient</a>
+    }
 </div>
 
 <div class="card">
@@ -27,7 +34,10 @@
                         <th>Date of birth</th>
                         <th>Email</th>
                         <th>Phone</th>
-                        <th></th>
+                        @if (canEdit)
+                        {
+                            <th></th>
+                        }
                     </tr>
                 </thead>
                 <tbody>
@@ -40,15 +50,18 @@
                             <td>@p.DateOfBirth.ToString("yyyy-MM-dd")</td>
                             <td>@p.Email</td>
                             <td>@p.Phone</td>
-                            <td>
-                                <a class="btn btn-link" asp-action="Edit" asp-route-id="@p.Id">Edit</a>
-                                @* A POST form, never a GET link: a link could be followed by a crawler or prefetch and delete data. *@
-                                <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="inline-form">
-                                    <input type="hidden" name="page" value="@Model.Page" />
-                                    <button type="submit" class="btn btn-danger"
-                                            onclick="return confirm('Delete this patient and all their appointments, visits and files? This cannot be undone.')">Delete</button>
-                                </form>
-                            </td>
+                            @if (canEdit)
+                            {
+                                <td>
+                                    <a class="btn btn-link" asp-action="Edit" asp-route-id="@p.Id">Edit</a>
+                                    @* A POST form, never a GET link: a link could be followed by a crawler or prefetch and delete data. *@
+                                    <form asp-action="Delete" asp-route-id="@p.Id" method="post" class="inline-form">
+                                        <input type="hidden" name="page" value="@Model.Page" />
+                                        <button type="submit" class="btn btn-danger"
+                                                onclick="return confirm('Delete this patient and all their appointments, visits and files? This cannot be undone.')">Delete</button>
+                                    </form>
+                                </td>
+                            }
                         </tr>
                     }
                 </tbody>

@@ -1,0 +1,48 @@
+@model List<UserListItem>
+@{
+    ViewData["Title"] = "Users";
+}
+
+<div class="page-header">
+    <h1>Users</h1>
+    <a class="btn btn-primary" asp-action="Create">+ Create account</a>
+</div>
+
+<div class="card">
+    <div class="table-scroll">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                    <th>Linked to</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var u in Model)
+                {
+                    <tr>
+                        <td>@u.FullName</td>
+                        <td>@u.Email</td>
+                        <td>@u.Role</td>
+                        <td>
+                            @if (u.LinkedDoctor != null)
+                            {
+                                <text>Doctor: @u.LinkedDoctor</text>
+                            }
+                            else if (u.LinkedPatient != null)
+                            {
+                                <text>Patient: @u.LinkedPatient</text>
+                            }
+                            else
+                            {
+                                <text>-</text>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

@@ -13,8 +13,20 @@
 
             @if (User.Identity?.IsAuthenticated == true)
             {
+                @* Only the links the current role may open (the controllers check again with [Authorize]). *@
                 <nav class="site-nav">
-                    <a asp-controller="Patients" asp-action="Index">Patients</a>
+                    @if (User.IsInRole("admin") || User.IsInRole("staff") || User.IsInRole("doctor"))
+                    {
+                        <a asp-controller="Patients" asp-action="Index">Patients</a>
+                    }
+                    @if (User.IsInRole("admin"))
+                    {
+                        <a asp-controller="Users" asp-action="Index">Users</a>
+                    }
+                    @if (User.IsInRole("patient"))
+                    {
+                        <a asp-controller="MyProfile" asp-action="Index">My profile</a>
+                    }
                 </nav>
                 <div class="site-user">
                     <span>@User.Identity.Name</span>
@@ -23,6 +35,13 @@
                         <button type="submit" class="btn btn-link">Log out</button>
                     </form>
                 </div>
+            }
+            else
+            {
+                <nav class="site-nav">
+                    <a asp-controller="Account" asp-action="Login">Log in</a>
+                    <a asp-controller="Account" asp-action="Register">Create an account</a>
+                </nav>
             }
         </div>
     </header>

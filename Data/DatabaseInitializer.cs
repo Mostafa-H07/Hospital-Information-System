@@ -245,8 +245,10 @@ public static class DatabaseInitializer
                $"{reader.GetInt64(3)} visits, {reader.GetInt64(4)} contact messages";
     }
 
-    // The same two accounts the README lists. Done in C# (not seed.sql) because the password
-    // hash must come from PasswordHasher<User>, the same class that checks it at login.
+    // The development accounts the README lists, created only when the users table is empty.
+    // Done in C# (not seed.sql) because the password hash must come from PasswordHasher<User>,
+    // the same class that checks it at login. Doctors and the demo patient are linked by email:
+    // seed.sql gives them the same email as their account.
     private static async Task CreateAccountsIfMissingAsync(AppDbContext db, ILogger logger)
     {
         if (await db.Users.AnyAsync())
@@ -255,14 +257,37 @@ public static class DatabaseInitializer
         }
 
         var hasher = new PasswordHasher<User>();
-        var admin = new User { FullName = "Admin User", Email = "admin@hospital.test", Role = "admin" };
-        var staff = new User { FullName = "Staff User", Email = "staff@hospital.test", Role = "staff" };
-        admin.PasswordHash = hasher.HashPassword(admin, "Admin123!");
-        staff.PasswordHash = hasher.HashPassword(staff, "Staff123!");
+        User NewUser(string fullName, string email, string role, string password)
+        {
+            var user = new User { FullName = fullName, Email = email, Role = role };
+            user.PasswordHash = hasher.HashPassword(user, password);
+            db.Users.Add(user);
+            return user;
+        }
 
-        db.Users.AddRange(admin, staff);
+        NewUser("Admin User", "admin@hospital.test", "admin", "Admin123!");
+        NewUser("Staff User", "staff@hospital.test", "staff", "Staff123!");
+
+        // One account per seeded dentist (dr.dina@hospital.test, ...). Setting the navigation
+        // property makes EF fill in doctors.user_id with the new user's id.
+        var doctors = await db.Doctors.Where(d => d.UserId == null).ToListAsync();
+        foreach (var doctor in doctors)
+        {
+            doctor.User = NewUser(doctor.FullName, doctor.Email, "doctor", "Doctor123!");
+        }
+
+        // The demo patient: the first seeded patient has the email patient@hospital.test.
+        var patient = await db.Patients.SingleOrDefaultAsync(p => p.Email == "patient@hospital.test");
+        if (patient != null)
+        {
+            patient.User = NewUser(patient.FullName, patient.Email, "patient", "Patient123!");
+        }
+
+        // One SaveChanges = one transaction: all accounts and links are created, or none.
         await db.SaveChangesAsync();
-        logger.LogInformation("Created the login accounts admin@hospital.test and staff@hospital.test.");
+        logger.LogInformation(
+            "Created the login accounts: admin@hospital.test, staff@hospital.test, {Doctors} doctor accounts{Patient}.",
+            doctors.Count, patient == null ? "" : " and patient@hospital.test");
     }
 
     // Used only by the reset: the photos and files belong to patients that no longer exist.

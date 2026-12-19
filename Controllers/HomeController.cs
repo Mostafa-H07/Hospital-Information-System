@@ -6,11 +6,11 @@ namespace HospitalInformationSystem.Controllers;
 
 public class HomeController : Controller
 {
-    // For now "/" just goes to the patient list (which sends you to /login if needed).
-    // Phase 2 will replace this with a public home page.
+    // For now "/" goes to /login, which sends a logged-in user on to their role's start page.
+    // A later step replaces this with a public home page.
     public IActionResult Index()
     {
-        return RedirectToAction("Index", "Patients");
+        return RedirectToAction("Login", "Account");
     }
 
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]

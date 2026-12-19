@@ -1,0 +1,59 @@
+@model RegisterInput
+@{
+    ViewData["Title"] = "Create an account";
+}
+
+<div class="page-header">
+    <h1>Create a patient account</h1>
+    <a class="btn btn-link" asp-action="Login">Already have an account? Log in</a>
+</div>
+
+<div class="card">
+    <p>If the clinic has already registered you, use the same email: your account will be linked to your existing record.</p>
+
+    @* enctype="multipart/form-data" is REQUIRED, or the photo file is never sent to the server. *@
+    <form asp-action="Register" method="post" enctype="multipart/form-data">
+        <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+
+        <div class="form-grid">
+            <div class="field">
+                <label asp-for="FullName"></label>
+                <input asp-for="FullName" />
+                <span asp-validation-for="FullName" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="DateOfBirth"></label>
+                <input asp-for="DateOfBirth" />
+                <span asp-validation-for="DateOfBirth" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Email"></label>
+                <input asp-for="Email" autocomplete="username" />
+                <span asp-validation-for="Email" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Phone"></label>
+                <input asp-for="Phone" />
+                <span asp-validation-for="Phone" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Password"></label>
+                <input asp-for="Password" autocomplete="new-password" />
+                <span asp-validation-for="Password" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="ConfirmPassword"></label>
+                <input asp-for="ConfirmPassword" autocomplete="new-password" />
+                <span asp-validation-for="ConfirmPassword" class="field-error"></span>
+            </div>
+            <div class="field">
+                <label asp-for="Photo"></label>
+                <input asp-for="Photo" type="file" accept=".jpg,.jpeg,.png" aria-describedby="photo-hint" />
+                <small id="photo-hint">JPG or PNG, max 2 MB</small>
+                <span asp-validation-for="Photo" class="field-error"></span>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Create account</button>
+    </form>
+</div>
