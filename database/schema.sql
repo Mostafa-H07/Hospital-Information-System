@@ -53,7 +53,26 @@
 --                    known values.
 --                  - google_event_id: the matching Google Calendar event
 --                    (step 4).
---                  - The indexes support looking up appointments by date,
+--                  - ck_appointments_half_hour: appointments use fixed
+--                    30-minute slots, so the time must be on :00 or :30 with
+--                    no seconds. EXTRACT reads the time in the session's time
+--                    zone (Africa/Cairo on our machines), the same local time
+--                    the app uses for clinic hours.
+--                  - No double booking: two PARTIAL UNIQUE INDEXES.
+--                    ux_appointments_doctor_slot is UNIQUE on
+--                    (doctor_id, visit_datetime) but only for rows WHERE
+--                    status = 'booked'; ux_appointments_patient_slot is the
+--                    same on (patient_id, visit_datetime). A doctor (or a
+--                    patient) can't have two booked appointments in the same
+--                    slot, while cancelled and completed rows fall outside the
+--                    WHERE, so a cancelled appointment frees its slot and
+--                    stays in the history. This is a rule only the database
+--                    can guarantee: if the app first checked "is the slot
+--                    free?" and then inserted, two receptionists booking at
+--                    the same moment could both see a free slot. The index
+--                    makes the second INSERT fail, whatever the timing.
+--                    The app catches that error by the index name.
+--                  - The other indexes support looking up appointments by date,
 --                    by patient and by doctor (PostgreSQL does not index
 --                    foreign key columns automatically).
 --   visits         The clinical record of a completed appointment: what was
@@ -72,7 +91,10 @@
 --                  - uploaded_by ON DELETE SET NULL: removing the uploader's
 --                    account keeps the file.
 --                  - CHECK on category keeps it to the four known values.
---                  - Like photos, only the path is stored; the file is on disk.
+--                  - Only the stored file name (a GUID) is kept; the file is
+--                    on disk in App_Data/patient-files/, OUTSIDE wwwroot, so
+--                    it can only be downloaded through the app's permission
+--                    check (PatientFilesController.Download).
 --                  - Index on patient_id for a patient's file list.
 --   contact_messages  Messages sent through the public contact form.
 --                  is_handled lets staff mark a message as dealt with.
@@ -158,8 +180,15 @@ CREATE TABLE appointments (
                      CHECK (status IN ('booked', 'completed', 'cancelled')),
     notes            TEXT,
     google_event_id  VARCHAR(255),
-    created_at       TIMESTAMPTZ  NOT NULL DEFAULT now()
+    created_at       TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    CONSTRAINT ck_appointments_half_hour
+        CHECK (EXTRACT(MINUTE FROM visit_datetime) IN (0, 30)
+               AND EXTRACT(SECOND FROM visit_datetime) = 0)
 );
+
+-- Partial unique indexes: no double booking among BOOKED appointments only.
+CREATE UNIQUE INDEX ux_appointments_doctor_slot  ON appointments (doctor_id, visit_datetime)  WHERE status = 'booked';
+CREATE UNIQUE INDEX ux_appointments_patient_slot ON appointments (patient_id, visit_datetime) WHERE status = 'booked';
 
 CREATE INDEX ix_appointments_visit_datetime ON appointments (visit_datetime);
 CREATE INDEX ix_appointments_patient_id     ON appointments (patient_id);

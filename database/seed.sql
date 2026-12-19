@@ -14,7 +14,9 @@
 --     92 completed, 8 cancelled (past), 20 booked (future);
 --     37 consultations, 52 treatments, 31 follow-ups.
 --     Dates are written relative to CURRENT_DATE, so the data always looks
---     current after a reset. Several patients have a full journey:
+--     current after a reset. Every time is on a 30-minute slot between 09:00
+--     and 16:30, and no doctor or patient has two appointments in one slot
+--     (schema.sql enforces both). Several patients have a full journey:
 --     consultation -> treatment -> follow-up.
 --   - One visits row (the clinical record) for every completed appointment.
 --   - 5 contact messages, 2 of them handled.
