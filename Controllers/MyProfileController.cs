@@ -10,6 +10,9 @@ namespace HospitalInformationSystem.Controllers;
 // The logged-in patient's own profile. Only the "patient" role may open it, and it only ever
 // shows the patient linked to the logged-in account (patients.user_id), never one from the URL.
 [Authorize(Roles = "patient")]
+// Private page: tell the browser not to keep a copy (Cache-Control: no-store), so pressing Back
+// after logging out asks the server again and gets the login page instead of the old page.
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class MyProfileController : Controller
 {
     private readonly AppDbContext _db;

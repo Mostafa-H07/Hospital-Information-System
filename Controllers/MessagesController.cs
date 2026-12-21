@@ -9,6 +9,9 @@ namespace HospitalInformationSystem.Controllers;
 
 // The inbox for the public contact form: reception (admin, staff) reads messages and marks them handled.
 [Authorize(Roles = "admin,staff")]
+// Private page: tell the browser not to keep a copy (Cache-Control: no-store), so pressing Back
+// after logging out asks the server again and gets the login page instead of the old page.
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class MessagesController : Controller
 {
     private readonly AppDbContext _db;

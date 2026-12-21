@@ -15,6 +15,9 @@ namespace HospitalInformationSystem.Controllers;
 // pasted into the query, so there is no SQL injection. The column aliases are snake_case so EF
 // can map them onto the record properties (total_patients -> TotalPatients).
 [Authorize(Roles = "admin")]
+// Private page: tell the browser not to keep a copy (Cache-Control: no-store), so pressing Back
+// after logging out asks the server again and gets the login page instead of the old page.
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class DashboardController : Controller
 {
     // How many months back the monthly charts go: this month plus the 5 before it = 6 months.

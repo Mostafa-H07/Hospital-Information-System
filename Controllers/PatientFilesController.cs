@@ -12,6 +12,9 @@ namespace HospitalInformationSystem.Controllers;
 // The files are medical records, so they are stored in App_Data/patient-files/, OUTSIDE wwwroot.
 // [Authorize] on the class: you must be logged in for every action; each action adds its own rule.
 [Authorize]
+// Private page: tell the browser not to keep a copy (Cache-Control: no-store), so pressing Back
+// after logging out asks the server again and gets the login page instead of the old page.
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class PatientFilesController : Controller
 {
     private readonly AppDbContext _db;

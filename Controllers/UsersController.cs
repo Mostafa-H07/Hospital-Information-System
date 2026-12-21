@@ -12,6 +12,9 @@ namespace HospitalInformationSystem.Controllers;
 // Account management, for admins only: list all users and create staff or doctor accounts.
 // There is deliberately no edit or delete (so an admin can't delete themselves either).
 [Authorize(Roles = "admin")]
+// Private page: tell the browser not to keep a copy (Cache-Control: no-store), so pressing Back
+// after logging out asks the server again and gets the login page instead of the old page.
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class UsersController : Controller
 {
     private readonly AppDbContext _db;
@@ -85,6 +88,13 @@ public class UsersController : Controller
         if (isDoctor && string.IsNullOrWhiteSpace(input.Specialty))
         {
             ModelState.AddModelError(nameof(CreateUserInput.Specialty), "A doctor needs a specialty.");
+        }
+        // The schema supports several departments, but this phase implements the dental department
+        // only. With just one department the form shows it as text (no drop-down), and the server
+        // assigns it here, whatever was posted.
+        if (isDoctor && input.Departments.Count == 1)
+        {
+            input.DepartmentId = input.Departments[0].Id;
         }
         if (isDoctor && input.DepartmentId != null && !input.Departments.Any(d => d.Id == input.DepartmentId))
         {

@@ -69,6 +69,7 @@ public class DoctorsController : Controller
     // unticked, or one whose calendar creation failed.
     [HttpPost]
     [Authorize(Roles = "admin")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)] // private page: not cached (Back after logout)
     public async Task<IActionResult> CreateCalendar(int id, CancellationToken cancellationToken)
     {
         var doctor = await _db.Doctors.FindAsync([id], cancellationToken);
@@ -148,6 +149,7 @@ public class DoctorsController : Controller
     // GET /Doctors/Edit/5   (admin, or the doctor editing their own profile)
     [HttpGet]
     [Authorize]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)] // private page: not cached (Back after logout)
     public async Task<IActionResult> Edit(int id, CancellationToken cancellationToken)
     {
         var doctor = await _db.Doctors.FindAsync([id], cancellationToken);
@@ -172,6 +174,7 @@ public class DoctorsController : Controller
     // POST /Doctors/Edit/5
     [HttpPost]
     [Authorize]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)] // private page: not cached (Back after logout)
     public async Task<IActionResult> Edit(int id, DoctorEditInput input, CancellationToken cancellationToken)
     {
         var doctor = await _db.Doctors.FindAsync([id], cancellationToken);

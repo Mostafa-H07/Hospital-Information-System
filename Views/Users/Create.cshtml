@@ -55,13 +55,25 @@
                 <input asp-for="Specialty" placeholder="e.g. Orthodontics" />
                 <span asp-validation-for="Specialty" class="field-error"></span>
             </div>
-            <div class="field">
-                <label asp-for="DepartmentId"></label>
-                <select asp-for="DepartmentId" asp-items="@(new SelectList(Model.Departments, "Id", "Name"))">
-                    <option value="">(none)</option>
-                </select>
-                <span asp-validation-for="DepartmentId" class="field-error"></span>
-            </div>
+            @* The schema supports several departments; this phase implements the dental department only.
+               With a single department there is nothing to choose: it is shown as text and the
+               controller assigns it. With several, the drop-down comes back. *@
+            @if (Model.Departments.Count == 1)
+            {
+                <div class="field">
+                    <span><strong>Department:</strong> @Model.Departments[0].Name</span>
+                </div>
+            }
+            else
+            {
+                <div class="field">
+                    <label asp-for="DepartmentId"></label>
+                    <select asp-for="DepartmentId" asp-items="@(new SelectList(Model.Departments, "Id", "Name"))">
+                        <option value="">(none)</option>
+                    </select>
+                    <span asp-validation-for="DepartmentId" class="field-error"></span>
+                </div>
+            }
             <div class="field">
                 <label asp-for="Phone"></label>
                 <input asp-for="Phone" />

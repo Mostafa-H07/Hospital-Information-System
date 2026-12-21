@@ -21,6 +21,9 @@ namespace HospitalInformationSystem.Controllers;
 // rescheduling moves it, cancelling deletes it. Always the database FIRST, the calendar second:
 // if Google fails, the change is still saved and the user sees a yellow warning instead.
 [Authorize(Roles = "admin,staff,doctor")]
+// Private page: tell the browser not to keep a copy (Cache-Control: no-store), so pressing Back
+// after logging out asks the server again and gets the login page instead of the old page.
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class AppointmentsController : Controller
 {
     private readonly AppDbContext _db;
