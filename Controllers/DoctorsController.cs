@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using HospitalInformationSystem.Calendar;
 using HospitalInformationSystem.Data;
 using HospitalInformationSystem.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -12,11 +13,13 @@ public class DoctorsController : Controller
 {
     private readonly AppDbContext _db;
     private readonly IWebHostEnvironment _env;
+    private readonly GoogleCalendarSync _calendar;
 
-    public DoctorsController(AppDbContext db, IWebHostEnvironment env)
+    public DoctorsController(AppDbContext db, IWebHostEnvironment env, GoogleCalendarSync calendar)
     {
         _db = db;
         _env = env;
+        _calendar = calendar;
     }
 
     // GET /Doctors   (public)
@@ -46,6 +49,7 @@ public class DoctorsController : Controller
             Doctor = doctor,
             CanEdit = User.Identity?.IsAuthenticated == true && IsAdminOrOwner(doctor.UserId),
             ShowCalendarStatus = User.Identity?.IsAuthenticated == true && (User.IsInRole("staff") || IsAdminOrOwner(doctor.UserId)),
+            CanCreateCalendar = User.IsInRole("admin") && _calendar.IsEnabled && doctor.CalendarId == null,
         };
         if (User.IsInRole("admin") || User.IsInRole("staff"))
         {
@@ -56,6 +60,71 @@ public class DoctorsController : Controller
                 .CountAsync(a => a.DoctorId == id && a.Status == "booked" && a.VisitDatetime >= todayUtc, cancellationToken);
         }
         return View(model);
+    }
+
+    // POST /Doctors/CreateCalendar/5   (admin only; the button on the profile of a doctor without a calendar)
+    // Seeded doctors only get a calendar from GoogleCalendar:SeedDoctorCalendars, so a reset never
+    // creates new calendars (every reset would otherwise add four more). This button covers any doctor
+    // without one: a seeded doctor with no mapping, a doctor created with "Create Google Calendar"
+    // unticked, or one whose calendar creation failed.
+    [HttpPost]
+    [Authorize(Roles = "admin")]
+    public async Task<IActionResult> CreateCalendar(int id, CancellationToken cancellationToken)
+    {
+        var doctor = await _db.Doctors.FindAsync([id], cancellationToken);
+        if (doctor == null)
+        {
+            return NotFound();
+        }
+        if (!_calendar.IsEnabled || doctor.CalendarId != null)
+        {
+            TempData["Error"] = "This doctor already has a calendar, or Google Calendar sync is off.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        // Same as when the admin creates a doctor: create the calendar and share it read-only with
+        // the doctor and DemoViewerEmail. If that fails, nothing has changed in the database.
+        var calendarId = await _calendar.CreateDoctorCalendarAsync(doctor.FullName, doctor.Email);
+        if (calendarId == null)
+        {
+            TempData["Warning"] = "The Google Calendar couldn't be created. Nothing was changed; try again later.";
+            return RedirectToAction(nameof(Details), new { id });
+        }
+        doctor.CalendarId = calendarId;
+        // CancellationToken.None from here on: the calendar exists in Google, so its id (and the
+        // event ids below) must be saved even if the admin closes the page.
+        await _db.SaveChangesAsync(CancellationToken.None);
+
+        // Then mirror the doctor's upcoming bookings that aren't in any calendar yet.
+        var now = DateTime.UtcNow;
+        var appointments = await _db.Appointments
+            .Include(a => a.Patient)
+            .Where(a => a.DoctorId == id && a.Status == "booked" && a.VisitDatetime > now && a.GoogleEventId == null)
+            .ToListAsync(CancellationToken.None);
+        var added = 0;
+        foreach (var appointment in appointments)
+        {
+            var eventId = await _calendar.CreateEventAsync(calendarId, new CalendarAppointment(
+                appointment.Id, appointment.PatientId, appointment.Patient.FullName, appointment.AppointmentType,
+                appointment.VisitDatetime, appointment.Notes));
+            if (eventId != null)
+            {
+                appointment.GoogleEventId = eventId;
+                added++;
+            }
+        }
+        await _db.SaveChangesAsync(CancellationToken.None);
+
+        if (added == appointments.Count)
+        {
+            TempData["Status"] = $"Google Calendar created and shared, with {added} upcoming appointment(s).";
+        }
+        else
+        {
+            // The rest show "Not in calendar" in the appointment list, with a "Sync to calendar" button.
+            TempData["Warning"] = $"Google Calendar created, but only {added} of {appointments.Count} upcoming appointments could be added to it.";
+        }
+        return RedirectToAction(nameof(Details), new { id });
     }
 
     // GET /Doctors/MyProfile   (the "My profile" menu link of a doctor: goes to their own page)

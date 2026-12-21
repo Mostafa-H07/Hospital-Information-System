@@ -18,6 +18,7 @@
      .field-error         red text under an input (asp-validation-for)
      .validation-summary  red box for asp-validation-summary
      .inline-form         a form that sits inline (e.g. Delete button in a table row)
+     .doctor-fields       part of the create-account form shown only while Role = "doctor"
      .toolbar             a row of label + control + button above a table (filters, per page)
      .input-small         a narrow input, e.g. the "Per page" number
    Messages
@@ -291,6 +292,17 @@ textarea:focus-visible {
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: #fff;
+}
+
+/* The doctor-only part of /Users/Create: hidden unless the Role drop-down has "doctor" selected.
+   :has() lets the form react to its own select without JavaScript; after a failed POST the server
+   renders "doctor" as selected, so the fields are shown again. */
+.doctor-fields {
+    display: none;
+}
+
+form:has(#Role option[value="doctor"]:checked) .doctor-fields {
+    display: block;
 }
 
 /* ASP.NET adds this class to inputs that failed validation. */

@@ -43,6 +43,9 @@
             </div>
         </div>
 
+        @* Shown only while "Doctor" is selected in Role (CSS :has() in site.css, no JavaScript).
+           The controller ignores these fields for staff anyway. *@
+        <div class="doctor-fields">
         <h2>Doctor details</h2>
         <p>Only for doctor accounts: these create the doctor's record, linked to the account.</p>
 
@@ -69,6 +72,18 @@
                 <textarea asp-for="Bio" rows="4"></textarea>
                 <span asp-validation-for="Bio" class="field-error"></span>
             </div>
+        </div>
+
+        @if (Model.CalendarEnabled)
+        {
+            <p>
+                <label><input asp-for="CreateCalendar" /> @Html.DisplayNameFor(m => m.CreateCalendar)</label>
+            </p>
+        }
+        else
+        {
+            <p>Google Calendar sync is off.</p>
+        }
         </div>
 
         <button type="submit" class="btn btn-primary">Create account</button>

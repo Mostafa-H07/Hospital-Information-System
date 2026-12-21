@@ -43,6 +43,12 @@
         else
         {
             <p>No calendar: this doctor's appointments are not synced to Google Calendar.</p>
+            @if (Model.CanCreateCalendar)
+            {
+                <form asp-action="CreateCalendar" asp-route-id="@d.Id" method="post">
+                    <button type="submit" class="btn btn-primary">Create Google Calendar</button>
+                </form>
+            }
         }
     </div>
 }

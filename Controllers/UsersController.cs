@@ -50,7 +50,7 @@ public class UsersController : Controller
     [HttpGet]
     public async Task<IActionResult> Create(CancellationToken cancellationToken)
     {
-        var input = new CreateUserInput();
+        var input = new CreateUserInput { CalendarEnabled = _calendar.IsEnabled };
         input.Departments = await _db.Departments.OrderBy(d => d.Name).ToListAsync(cancellationToken);
         return View(input);
     }
@@ -61,12 +61,27 @@ public class UsersController : Controller
     {
         // The view needs the drop-down again if we redisplay the form.
         input.Departments = await _db.Departments.OrderBy(d => d.Name).ToListAsync(cancellationToken);
+        input.CalendarEnabled = _calendar.IsEnabled;
 
         if (!CreateUserInput.AllowedRoles.Contains(input.Role))
         {
             ModelState.AddModelError(nameof(CreateUserInput.Role), "Choose staff or doctor.");
         }
         var isDoctor = input.Role == "doctor";
+        if (!isDoctor)
+        {
+            // The doctor fields are hidden for staff, but a hand-made POST could still send them:
+            // throw them away, together with any validation errors they caused (e.g. a bad phone).
+            input.Specialty = null;
+            input.DepartmentId = null;
+            input.Phone = null;
+            input.Bio = null;
+            input.CreateCalendar = false;
+            foreach (var field in new[] { nameof(input.Specialty), nameof(input.DepartmentId), nameof(input.Phone), nameof(input.Bio), nameof(input.CreateCalendar) })
+            {
+                ModelState.Remove(field);
+            }
+        }
         if (isDoctor && string.IsNullOrWhiteSpace(input.Specialty))
         {
             ModelState.AddModelError(nameof(CreateUserInput.Specialty), "A doctor needs a specialty.");
@@ -122,7 +137,8 @@ public class UsersController : Controller
         // Google Calendar: the doctor is saved; now give them their own calendar (see
         // GoogleCalendarSync.CreateDoctorCalendarAsync for why the app creates it). If that fails, the
         // doctor still exists, just with calendar_id = NULL, and their bookings aren't synced.
-        if (doctor != null && _calendar.IsEnabled)
+        // The admin can untick "Create Google Calendar"; the doctor's profile has a button to create it later.
+        if (doctor != null && _calendar.IsEnabled && input.CreateCalendar)
         {
             var calendarId = await _calendar.CreateDoctorCalendarAsync(doctor.FullName, doctor.Email);
             if (calendarId == null)

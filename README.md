@@ -221,7 +221,11 @@ are gone from the database afterwards); delete them in Google if you don't need 
 When the admin creates a doctor at `/Users`, the app creates a calendar named
 "Dr. {name} – Dental Clinic" (owned by the service account, in the clinic's time zone), shares it
 read-only with the doctor's email and with `DemoViewerEmail`, and stores its id in `doctors.calendar_id`.
-If Google fails, the doctor is still created, without a calendar, and the admin sees a warning. Each
+The admin can untick "Create Google Calendar for this doctor" on the form (the doctor fields only show
+when the role is Doctor). If Google fails, the doctor is still created, without a calendar, and the admin
+sees a warning. For any doctor without a calendar (unticked, failed, or a seeded doctor that has no entry in
+`SeedDoctorCalendars`), the admin gets a **Create Google Calendar** button on the doctor's profile: it
+creates and shares the calendar the same way and adds the doctor's upcoming bookings to it. Each
 doctor's profile shows "Synced with Google Calendar" (with a link to the calendar) or "No calendar" to
 admin, staff and the doctor.
 

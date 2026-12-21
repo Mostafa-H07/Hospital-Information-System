@@ -60,6 +60,16 @@ public class CreateUserInput
     [Display(Name = "Short bio")]
     public string? Bio { get; set; }
 
+    // Create a Google Calendar for the new doctor (the checkbox, ticked by default). An unticked
+    // checkbox posts nothing, but the checkbox tag helper adds a hidden "false", so it binds to false.
+    [Display(Name = "Create Google Calendar for this doctor")]
+    public bool CreateCalendar { get; set; } = true;
+
+    // Whether calendar sync is on (decides if the checkbox is shown). Set by the controller, never posted.
+    [BindNever]
+    [ValidateNever]
+    public bool CalendarEnabled { get; set; }
+
     // For the department drop-down. Never read from the posted form; the controller fills it.
     [BindNever]
     [ValidateNever]
